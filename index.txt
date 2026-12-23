@@ -1,0 +1,1303 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Renu. — Keys kept. Vaults calm.</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    :root {
+      --sky-light: #D6EDF9;
+      --sky-soft: #E9F5FC;
+      --cream: #FAF8F4;
+      --sand: #F3ECE0;
+      --espresso: #4A2B18;
+      --espresso-dark: #2E1A0E;
+      --rust: #B64219;
+      --rust-dark: #943412;
+      --ochre: #E59A23;
+      --butter: #FEF2CC;
+      --earth: #8C5832;
+      --hill-light: #719249;
+      --hill-dark: #517234;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--cream);
+      color: var(--espresso-dark);
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Simulated Fingerprint Vault Entry Overlay */
+    #vaultGateOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 22% 18%, #D6EDF9 0%, #FAF8F4 52%, #F3ECE0 100%);
+      transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #vaultGateOverlay.is-unlocked {
+      opacity: 0;
+      transform: scale(1.04);
+      pointer-events: none;
+    }
+    @keyframes scanSweep {
+      0%, 100% { top: 14%; opacity: 0.95; }
+      50% { top: 82%; opacity: 1; }
+    }
+    .fp-scan-beam {
+      position: absolute;
+      left: 12%;
+      right: 12%;
+      height: 3px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, #256EA6, #E59A23, transparent);
+      box-shadow: 0 0 14px rgba(37, 110, 166, 0.8);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .fp-box.is-scanning .fp-scan-beam {
+      opacity: 1;
+      animation: scanSweep 0.9s ease-in-out infinite;
+    }
+    .fp-ridge {
+      transition: stroke 0.35s ease, stroke-opacity 0.35s ease;
+    }
+    .fp-box.is-scanning .fp-ridge {
+      stroke: #256EA6;
+      stroke-opacity: 0.95;
+    }
+    .fp-box.is-encrypted {
+      border-color: #256EA6;
+      background: linear-gradient(135deg, #D6EDF9, #FEF2CC);
+      box-shadow: 0 0 0 8px rgba(37, 110, 166, 0.18);
+    }
+
+    /* Subtle floating leaves */
+    @keyframes leafFloatA {
+      0%, 100% { transform: translate(0, 0) rotate(-12deg); }
+      50% { transform: translate(6px, -10px) rotate(8deg); }
+    }
+    @keyframes leafFloatB {
+      0%, 100% { transform: translate(0, 0) rotate(18deg); }
+      50% { transform: translate(-7px, 9px) rotate(-6deg); }
+    }
+    .leaf-a { animation: leafFloatA 5.5s ease-in-out infinite; }
+    .leaf-b { animation: leafFloatB 6.8s ease-in-out infinite; }
+
+    /* Interactive Vault Wheel */
+    #vaultWheelGroup {
+      transform-origin: 200px 145px;
+      transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Subtle rotating cyber blueprint dial */
+    @keyframes spinSlow {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+    .cyber-ring {
+      animation: spinSlow 54s linear infinite;
+      transform-origin: center;
+    }
+
+    /* 3D Rubik's Cube Footer */
+    .rubik-scene { perspective: 1100px; }
+    .rubik-cube {
+      position: relative;
+      width: 100%;
+      height: 128px;
+      transform-style: preserve-3d;
+      transition: transform 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .rubik-wrap:hover .rubik-cube,
+    .rubik-cube.is-twisted {
+      transform: rotateX(-90deg);
+    }
+    .rubik-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      border-radius: 1.25rem;
+      padding: 1.1rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 2px solid rgba(90, 51, 28, 0.25);
+    }
+    .rubik-front { transform: translateZ(64px); }
+    .rubik-bottom { transform: rotateX(90deg) translateZ(64px); }
+
+    /* Clickable leaf pop */
+    .leaf-btn { cursor: pointer; transition: transform 0.25s ease; }
+    .leaf-btn:hover { transform: scale(1.35) rotate(20deg); }
+
+    /* Modal transitions */
+    .modal-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-panel {
+      transform: translateY(16px) scale(0.97);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .modal-backdrop.open .modal-panel {
+      transform: translateY(0) scale(1);
+    }
+  </style>
+</head>
+<body class="selection:bg-[#FEF2CC] selection:text-[#2E1A0E]">
+
+  <!-- ==================== SIMULATED FINGERPRINT VAULT ENTRY SCREEN ==================== -->
+  <div id="vaultGateOverlay" role="dialog" aria-modal="true" aria-label="Vault Fingerprint Verification">
+    <div class="relative w-full max-w-sm mx-4 rounded-3xl bg-[#FAF8F4]/95 backdrop-blur-md border-2 border-[#5A331C]/25 shadow-2xl p-7 text-center">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D6EDF9] border border-[#256EA6]/30 text-[10px] font-bold uppercase tracking-[0.16em] text-[#1E4F78]">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#256EA6] animate-pulse"></span>
+        <span>PAM VAULT GATEWAY</span>
+      </div>
+
+      <h2 class="mt-4 text-2xl font-extrabold tracking-tight text-[#4A2B18]">
+        Renu<span class="text-[#B64219]">.</span>
+      </h2>
+      <p id="fpSubtext" class="mt-1 text-xs text-[#6B4A35]">Place your finger or tap the scanner box to unlock</p>
+
+      <div class="mt-6 flex justify-center">
+        <button type="button" id="fpScannerBox" class="fp-box relative w-44 h-44 rounded-3xl bg-[#F3ECE0] hover:bg-[#FEF2CC]/80 border-2 border-[#8C5832]/55 flex flex-col items-center justify-center transition-all duration-300 cursor-pointer select-none focus:outline-none focus:ring-2 focus:ring-[#256EA6]">
+          <span class="absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-[#5A331C]/70 rounded-tl-md"></span>
+          <span class="absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-[#5A331C]/70 rounded-tr-md"></span>
+          <span class="absolute bottom-3 left-3 w-4 h-4 border-b-2 border-l-2 border-[#5A331C]/70 rounded-bl-md"></span>
+          <span class="absolute bottom-3 right-3 w-4 h-4 border-b-2 border-r-2 border-[#5A331C]/70 rounded-br-md"></span>
+
+          <div class="fp-scan-beam"></div>
+
+          <svg id="fpIconSvg" class="w-24 h-24 transition-all duration-300" viewBox="0 0 100 100" fill="none" stroke-linecap="round">
+            <path class="fp-ridge" d="M50 18 C32 18 20 31 20 50 C20 62 24 72 30 80" stroke="#8C5832" stroke-opacity="0.72" stroke-width="3.2" />
+            <path class="fp-ridge" d="M50 18 C68 18 80 31 80 50 C80 61 77 70 72 78" stroke="#8C5832" stroke-opacity="0.72" stroke-width="3.2" />
+            <path class="fp-ridge" d="M50 26 C37 26 28 36 28 50 C28 60 31 69 37 78" stroke="#B64219" stroke-opacity="0.78" stroke-width="3.2" />
+            <path class="fp-ridge" d="M50 26 C63 26 72 36 72 50 C72 59 69 68 63 77" stroke="#B64219" stroke-opacity="0.78" stroke-width="3.2" />
+            <path class="fp-ridge" d="M50 34 C41 34 36 41 36 50 C36 60 40 69 47 79" stroke="#5A331C" stroke-opacity="0.88" stroke-width="3.2" />
+            <path class="fp-ridge" d="M50 34 C59 34 64 41 64 50 C64 58 61 66 56 75" stroke="#5A331C" stroke-opacity="0.88" stroke-width="3.2" />
+            <path class="fp-ridge" d="M50 42 C46 42 44 46 44 51 C44 60 48 67 54 73" stroke="#2E1A0E" stroke-opacity="0.92" stroke-width="3.2" />
+            <path class="fp-ridge" d="M50 42 C54 42 56 46 56 51 C56 56 54 61 51 65" stroke="#2E1A0E" stroke-opacity="0.92" stroke-width="3.2" />
+          </svg>
+
+          <div id="fpEncryptedState" class="hidden flex-col items-center justify-center">
+            <div class="w-12 h-12 rounded-2xl bg-[#256EA6] text-[#FAF8F4] flex items-center justify-center shadow-md mb-2">
+              <i data-lucide="shield-check" class="w-7 h-7"></i>
+            </div>
+            <div class="text-lg font-black tracking-[0.18em] text-[#1E4F78]">ENCRYPTED</div>
+            <div class="text-[10px] font-mono font-bold text-[#B64219] mt-0.5">VAULT UNLOCKED</div>
+          </div>
+        </button>
+      </div>
+
+      <div class="mt-5">
+        <div class="w-full h-1.5 rounded-full bg-[#E9DFCE] overflow-hidden border border-[#8C5832]/25">
+          <div id="fpProgressBar" class="h-full w-0 rounded-full bg-gradient-to-r from-[#B64219] via-[#E59A23] to-[#256EA6] transition-all duration-100"></div>
+        </div>
+        <div id="fpStatusText" class="mt-2.5 text-[11px] font-mono font-bold uppercase tracking-[0.14em] text-[#6B4A35]">
+          AWAITING FINGERPRINT INPUT
+        </div>
+      </div>
+
+      <button type="button" id="fpSkipBtn" class="mt-5 text-[11px] font-semibold text-[#8C5832] hover:text-[#2E1A0E] underline underline-offset-4 cursor-pointer">
+        Skip verification
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== STICKY HEADER ("Renu." + Menu) ==================== -->
+  <header class="sticky top-0 z-40 bg-[#D6EDF9]/92 backdrop-blur-md border-b-2 border-[#5A331C]/80">
+    <div class="max-w-5xl mx-auto px-5 py-3.5 flex items-center justify-between gap-4">
+      <a href="#home" class="text-2xl font-extrabold tracking-tight text-[#4A2B18]">
+        Renu<span class="text-[#B64219]">.</span>
+      </a>
+
+      <!-- Desktop Nav -->
+      <nav class="hidden md:flex items-center gap-6 text-sm font-bold text-[#4A2B18]">
+        <a href="#home" class="hover:text-[#B64219] transition">Home</a>
+        <a href="#work" class="hover:text-[#B64219] transition">Work</a>
+        <a href="#skills" class="hover:text-[#B64219] transition">Skills</a>
+        <a href="#journey" class="hover:text-[#B64219] transition">Journey</a>
+        <a href="#referral" class="hover:text-[#B64219] transition">Referral</a>
+        <button type="button" data-action="download-cv" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FEF2CC] hover:bg-[#FCE6A2] border-2 border-[#5A331C] text-xs font-extrabold text-[#4A2B18] transition cursor-pointer">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i>
+          <span>CV</span>
+        </button>
+        <button type="button" data-open-modal="contactPopup" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#B64219] hover:bg-[#943412] text-xs font-extrabold text-[#FAF8F4] transition cursor-pointer">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>Contact</span>
+        </button>
+      </nav>
+
+      <!-- Mobile Pill Menu Button (Matches Screenshot) -->
+      <button type="button" id="mobileMenuBtn" class="md:hidden inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#FAF8F4] border-2 border-[#5A331C] text-sm font-bold text-[#4A2B18] cursor-pointer">
+        <i data-lucide="menu" class="w-4 h-4"></i>
+        <span>Menu</span>
+      </button>
+    </div>
+
+    <!-- Mobile Dropdown -->
+    <div id="mobileMenu" class="hidden md:hidden bg-[#FAF8F4] border-t-2 border-[#5A331C]/20 px-5 py-4 space-y-2">
+      <div class="grid grid-cols-2 gap-2 text-sm font-bold text-[#4A2B18]">
+        <a href="#home" class="mobile-nav-link px-3 py-2 rounded-xl bg-[#E9F5FC]">Home</a>
+        <a href="#work" class="mobile-nav-link px-3 py-2 rounded-xl bg-[#F3ECE0]">Work</a>
+        <a href="#skills" class="mobile-nav-link px-3 py-2 rounded-xl bg-[#F3ECE0]">Skills</a>
+        <a href="#journey" class="mobile-nav-link px-3 py-2 rounded-xl bg-[#E9F5FC]">Journey</a>
+        <a href="#referral" class="mobile-nav-link px-3 py-2 rounded-xl bg-[#FEF2CC]">Referral</a>
+        <button type="button" data-action="download-cv" class="mobile-nav-link px-3 py-2 rounded-xl bg-[#B64219] text-white text-left cursor-pointer">Download CV</button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================== HERO: "Keys kept. Vaults calm." ==================== -->
+    <section id="home" class="relative bg-gradient-to-b from-[#D6EDF9] via-[#DCF0FA] to-[#CBE7F6] overflow-hidden pt-10 sm:pt-14">
+      <!-- Subtle Cybersecurity Background Line Art (Vault Dial, Padlock, Shield, Circuit Traces) -->
+      <div aria-hidden="true" class="absolute inset-0 pointer-events-none overflow-hidden">
+        <!-- Faint Rotating Vault Dial Top-Right -->
+        <svg class="absolute -top-12 -right-12 w-72 h-72 sm:w-96 sm:h-96 text-[#256EA6]" viewBox="0 0 300 300" fill="none">
+          <g class="cyber-ring" stroke="currentColor" stroke-opacity="0.14">
+            <circle cx="150" cy="150" r="126" stroke-width="1.2" stroke-dasharray="7 10" />
+            <circle cx="150" cy="150" r="96" stroke-width="1.2" stroke-dasharray="22 10" />
+            <polygon points="150,78 212,114 212,186 150,222 88,186 88,114" stroke-width="1.1" />
+          </g>
+          <path d="M150 116 L176 127 V151 C176 168 164 181 150 188 C136 181 124 168 124 151 V127 L150 116 Z" stroke="#5A331C" stroke-opacity="0.14" stroke-width="1.4" />
+        </svg>
+        <!-- Faint Padlock & Circuit Traces Left -->
+        <svg class="absolute top-36 -left-6 w-56 h-56 text-[#5A331C]" viewBox="0 0 220 220" fill="none">
+          <g stroke="currentColor" stroke-opacity="0.11" stroke-width="1.3">
+            <path d="M10 175 H75 L105 145 H175" />
+            <path d="M25 130 H65 L90 105 H155" />
+            <circle cx="175" cy="145" r="3.5" fill="#256EA6" fill-opacity="0.22" />
+            <circle cx="155" cy="105" r="3.5" fill="#E59A23" fill-opacity="0.28" />
+            <rect x="44" y="54" width="28" height="22" rx="4" />
+            <path d="M50 54 V46 C50 40 66 40 66 46 V54" />
+          </g>
+        </svg>
+      </div>
+
+      <!-- Hero Copy & CTA Buttons -->
+      <div class="relative z-10 max-w-5xl mx-auto px-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div class="lg:col-span-7 relative">
+            <!-- Interactive Floating Autumn Leaves (click to pop sparks!) -->
+            <button type="button" data-leaf-pop aria-label="Pop golden autumn leaf" title="Tap me!" class="leaf-a leaf-btn absolute -top-6 left-44 w-7 h-7 text-[#E59A23]">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C7 7 5 12 7 18c5-2 10-5 12-11-2-2-4-4-7-5z" /></svg>
+            </button>
+            <button type="button" data-leaf-pop aria-label="Pop terracotta autumn leaf" title="Tap me!" class="leaf-b leaf-btn absolute top-28 right-6 sm:right-16 w-6 h-6 text-[#C65127]">
+              <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C7 7 5 12 7 18c5-2 10-5 12-11-2-2-4-4-7-5z" /></svg>
+            </button>
+
+            <h1 class="text-5xl sm:text-6xl lg:text-[4.4rem] font-black tracking-[-0.03em] leading-[1.03]">
+              <span class="block text-[#5A331C]">Keys kept.</span>
+              <span class="block text-[#B64219]">Vaults calm.</span>
+            </h1>
+
+            <p class="mt-5 text-lg sm:text-xl text-[#3E2718] leading-relaxed max-w-xl">
+              I'm <strong class="font-extrabold text-[#2E1A0E]">Renu Chaturvedi</strong>, a CyberArk engineer in Indore. I spent 3+ years at Accenture implementing privileged access management and supporting it at L2/L3.
+            </p>
+
+            <!-- Action Pill Buttons: Refer me | LinkedIn | Download CV -->
+            <div class="mt-7 flex flex-wrap items-center gap-3">
+              <a href="#referral" class="inline-flex items-center justify-center px-6 py-3 rounded-full bg-[#B64219] hover:bg-[#943412] text-[#FAF8F4] font-bold text-sm sm:text-base shadow-sm transition">
+                Refer me
+              </a>
+              <a href="https://www.linkedin.com/in/renu-chaturvedi-91986b229/" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#FAF8F4] hover:bg-[#F3ECE0] border-2 border-[#5A331C] text-[#4A2B18] font-bold text-sm sm:text-base transition">
+                <i data-lucide="linkedin" class="w-4 h-4 text-[#256EA6]"></i>
+                <span>LinkedIn</span>
+              </a>
+              <button type="button" data-action="download-cv" class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#FEF2CC] hover:bg-[#FCE39E] border-2 border-[#5A331C] text-[#4A2B18] font-bold text-sm sm:text-base transition cursor-pointer">
+                <i data-lucide="download" class="w-4 h-4 text-[#B64219]"></i>
+                <span>Download CV</span>
+              </button>
+              <button type="button" data-open-modal="contactPopup" class="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#E9F5FC] hover:bg-[#D6EDF9] border-2 border-[#256EA6]/55 text-[#1E4F78] font-bold text-sm sm:text-base transition cursor-pointer">
+                <i data-lucide="mail" class="w-4 h-4"></i>
+                <span>Contact</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- LARGE Interactive Hero Portrait Console (Distort / 3D Tilt / Clean) -->
+          <div class="lg:col-span-5">
+            <div class="rounded-3xl bg-[#FAF8F4]/95 border-2 border-[#5A331C]/30 p-3.5 shadow-xl">
+              <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-[#5A331C]/15">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#B64219]"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#E59A23]"></span>
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#256EA6]"></span>
+                  <span class="text-[10px] font-mono font-bold text-[#6B4A35] ml-1">VAULT_ID.MESH</span>
+                </div>
+                <div class="flex items-center gap-1 bg-[#F3ECE0] p-0.5 rounded-lg border border-[#5A331C]/20 text-[10px] font-extrabold">
+                  <button type="button" id="modeWaveBtn" class="px-2 py-0.5 rounded-md bg-[#4A2B18] text-[#FAF8F4] cursor-pointer">Wave</button>
+                  <button type="button" id="modeTiltBtn" class="px-2 py-0.5 rounded-md text-[#6B4A35] hover:text-[#4A2B18] cursor-pointer">3D Tilt</button>
+                  <button type="button" id="modeCleanBtn" class="px-2 py-0.5 rounded-md text-[#6B4A35] hover:text-[#4A2B18] cursor-pointer">Clean</button>
+                </div>
+              </div>
+
+              <div id="portraitStage" class="relative w-full aspect-square rounded-2xl overflow-hidden bg-[#D6EDF9] border border-[#5A331C]/20 cursor-crosshair select-none transition-transform duration-150">
+                <canvas id="distortionCanvas" class="w-full h-full block"></canvas>
+                <img id="renuPortraitImg" alt="Renu Chaturvedi" class="absolute inset-0 w-full h-full object-cover opacity-0 pointer-events-none" />
+                <div class="absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2 pointer-events-none">
+                  <span class="px-2.5 py-1 rounded-full bg-[#FAF8F4]/90 border border-[#5A331C]/25 text-[10px] font-mono font-bold text-[#4A2B18]">MOVE OR TAP TO RIPPLE</span>
+                  <span id="cursorCoord" class="px-2 py-1 rounded-full bg-[#4A2B18]/90 text-[#FEF2CC] text-[10px] font-mono">X:00 Y:00</span>
+                </div>
+              </div>
+
+              <div class="mt-2.5 pt-2 border-t border-[#5A331C]/15 flex items-center justify-between gap-2 text-xs">
+                <div>
+                  <div class="font-extrabold text-[#4A2B18]">Renu Chaturvedi</div>
+                  <div class="text-[11px] font-semibold text-[#B64219]">CyberArk Defender · Indore</div>
+                </div>
+                <span class="px-2.5 py-1 rounded-full bg-[#E9F5FC] border border-[#256EA6]/30 text-[10px] font-extrabold text-[#1E4F78]">3+ YRS PAM</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Illustrated Rolling Hills + Autumn Trees + Interactive Vault Wheel (Matches Screenshot!) -->
+      <div class="relative mt-8 sm:mt-10 w-full">
+        <svg id="vaultSceneSvg" viewBox="0 0 400 190" preserveAspectRatio="xMidYMax slice" class="w-full h-48 sm:h-64 block cursor-pointer select-none" aria-label="Interactive Vault illustration — tap to rotate">
+          <!-- Clouds -->
+          <ellipse cx="95" cy="48" rx="32" ry="12" fill="#FFFFFF" fill-opacity="0.92" />
+          <ellipse cx="112" cy="42" rx="18" ry="10" fill="#FFFFFF" fill-opacity="0.92" />
+          <ellipse cx="242" cy="36" rx="22" ry="8" fill="#FFFFFF" fill-opacity="0.88" />
+          <!-- Warm Golden Sun -->
+          <circle cx="332" cy="46" r="24" fill="#F2B738" />
+          <!-- Back Green Hill -->
+          <path d="M0 132 Q95 76 205 124 T400 108 V190 H0 Z" fill="#719249" />
+          <!-- Front Darker Green Hill -->
+          <path d="M0 154 Q130 98 260 144 T400 132 V190 H0 Z" fill="#517234" />
+          <!-- Left Autumn Trees -->
+          <rect x="44" y="128" width="7" height="32" rx="3" fill="#6E4528" />
+          <circle cx="47" cy="116" r="20" fill="#C65127" />
+          <circle cx="64" cy="126" r="15" fill="#E59A23" />
+          <circle cx="30" cy="128" r="13" fill="#D97828" />
+          <!-- Right Autumn Trees -->
+          <rect x="342" y="114" width="7" height="44" rx="3" fill="#6E4528" />
+          <circle cx="345" cy="100" r="22" fill="#E59A23" />
+          <circle cx="364" cy="114" r="16" fill="#C65127" />
+          <circle cx="326" cy="118" r="14" fill="#D97828" />
+          <!-- Earth Ground Strip -->
+          <rect x="0" y="156" width="400" height="34" fill="#8C5832" />
+          <!-- Center Interactive Vault Wheel -->
+          <g id="vaultWheelGroup">
+            <circle cx="200" cy="145" r="38" fill="#6E4528" stroke="#4A2B18" stroke-width="3" />
+            <circle cx="200" cy="145" r="28" fill="#8C5832" stroke="#FAF8F4" stroke-width="2" stroke-opacity="0.4" />
+            <!-- Spokes -->
+            <g stroke="#FAF8F4" stroke-width="4" stroke-linecap="round">
+              <line x1="200" y1="121" x2="200" y2="169" />
+              <line x1="176" y1="145" x2="224" y2="145" />
+              <line x1="183" y1="128" x2="217" y2="162" />
+              <line x1="217" y1="128" x2="183" y2="162" />
+            </g>
+            <circle cx="200" cy="145" r="8" fill="#FAF8F4" stroke="#4A2B18" stroke-width="2.5" />
+          </g>
+        </svg>
+
+        <!-- Brown Earth Bar: "Psst. Tap the vault." + Rotate it button -->
+        <div class="bg-[#8C5832] text-[#FAF8F4] py-3.5 px-5 text-center border-b-2 border-[#5A331C]">
+          <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-center gap-3">
+            <span id="vaultHintText" class="text-sm sm:text-base font-bold tracking-wide">Psst. Tap the vault.</span>
+            <button type="button" id="rotateVaultBtn" class="px-3.5 py-1 rounded-full bg-[#FAF8F4]/18 hover:bg-[#FAF8F4]/30 border border-[#FAF8F4]/40 text-xs font-bold text-[#FAF8F4] transition cursor-pointer">
+              Rotate it
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== (01) SELECTED WORK ==================== -->
+    <section id="work" class="max-w-5xl mx-auto px-5 py-14 sm:py-20">
+      <div class="text-sm font-extrabold text-[#B64219] tracking-wide">(01) Selected work</div>
+      <h2 class="mt-1 text-3xl sm:text-5xl font-black tracking-tight text-[#4A2B18]">Fixes that hold.</h2>
+      <p class="mt-2 text-sm sm:text-base text-[#6B4A35] max-w-xl">Real CyberArk PAM implementation, integration, and production support wins from 3+ years at Accenture. Tap any card for details.</p>
+
+      <!-- Fun Interactive PAM Health Check Mini-Console -->
+      <div class="mt-6 rounded-3xl bg-[#4A2B18] text-[#FAF8F4] p-5 border-2 border-[#2E1A0E] shadow-md">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#E59A23] animate-pulse"></span>
+            <span class="font-mono text-xs font-bold tracking-wider text-[#FEF2CC]">CYBERARK_VAULT_DIAGNOSTIC // INTERACTIVE</span>
+          </div>
+          <button type="button" id="runDiagBtn" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#E59A23] hover:bg-[#F2B738] text-[#2E1A0E] text-xs font-extrabold transition cursor-pointer">
+            <i data-lucide="terminal" class="w-3.5 h-3.5"></i>
+            <span>Run Vault Health Check</span>
+          </button>
+        </div>
+        <div id="diagOutput" class="mt-3 font-mono text-xs text-[#D6EDF9] bg-[#2E1A0E]/80 rounded-2xl p-3.5 leading-relaxed min-h-[58px]">
+          &gt; Ready. Click "Run Vault Health Check" to simulate Renu's daily CyberArk &amp; Delinea check...
+        </div>
+      </div>
+
+      <div class="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-5" id="workCardsGrid">
+        <!-- Rendered by JS -->
+      </div>
+    </section>
+
+    <!-- ==================== (02) SKILLS ==================== -->
+    <section id="skills" class="bg-[#F3ECE0]/70 border-y-2 border-[#5A331C]/15 py-14 sm:py-20">
+      <div class="max-w-5xl mx-auto px-5">
+        <div class="text-sm font-extrabold text-[#B64219] tracking-wide">(02) Technical stack</div>
+        <h2 class="mt-1 text-3xl sm:text-5xl font-black tracking-tight text-[#4A2B18]">Tools in the vault.</h2>
+
+        <div class="mt-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" id="skillsGrid">
+          <!-- Rendered by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== (03) JOURNEY, CERTS & EDUCATION ==================== -->
+    <section id="journey" class="max-w-5xl mx-auto px-5 py-14 sm:py-20">
+      <div class="text-sm font-extrabold text-[#B64219] tracking-wide">(03) Journey</div>
+      <h2 class="mt-1 text-3xl sm:text-5xl font-black tracking-tight text-[#4A2B18]">3+ years in PAM.</h2>
+
+      <!-- Experience Card -->
+      <div class="mt-8 rounded-3xl bg-[#FAF8F4] border-2 border-[#5A331C]/20 p-6 sm:p-8 shadow-sm">
+        <div class="flex flex-wrap items-baseline justify-between gap-2 pb-4 border-b border-[#5A331C]/15">
+          <div>
+            <h3 class="text-xl sm:text-2xl font-extrabold text-[#4A2B18]">CyberArk Engineer · Accenture Solutions</h3>
+            <div class="text-xs sm:text-sm font-semibold text-[#B64219] mt-0.5">PAM Implementation &amp; L2/L3 Production Support</div>
+          </div>
+          <span class="px-3 py-1 rounded-full bg-[#D6EDF9] text-[#1E4F78] text-xs font-bold">July 2023 – 21 December 2026</span>
+        </div>
+
+        <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6 text-sm text-[#3E2718]">
+          <div>
+            <div class="text-xs font-extrabold uppercase tracking-wider text-[#256EA6] mb-3">Implementation, Integration &amp; Recovery</div>
+            <ul class="space-y-2.5 list-disc pl-4 leading-relaxed">
+              <li>Migrated applications from a legacy PAM platform to CyberArk; onboarded Windows, Linux, and database accounts through PVWA.</li>
+              <li>Created Admin and CTP Safes, assigned least-privilege access, and configured platform policies and rotation schedules.</li>
+              <li>Supported CyberArk and CPM installation; upgraded CPM, PVWA, PSM, and PTA, applied vendor patches, and verified health.</li>
+              <li>Integrated CyberArk with LDAP, Active Directory, and SIEM tools; configured SAML SSO with Microsoft Entra ID and certificates.</li>
+              <li>Planned and coordinated disaster recovery drills, verified Vault replication, and tested failover and failback.</li>
+            </ul>
+          </div>
+          <div>
+            <div class="text-xs font-extrabold uppercase tracking-wider text-[#B64219] mb-3">Production Support &amp; Service Delivery</div>
+            <ul class="space-y-2.5 list-disc pl-4 leading-relaxed">
+              <li>Resolved 200+ L2/L3 incidents within SLA and earned praise for clear communication during P1/P2 calls.</li>
+              <li>Monitored Vault health and PSM sessions daily; diagnosed lockouts, authentication errors, DNS, and port issues.</li>
+              <li>Reviewed 200+ non-compliant accounts in Delinea Secret Server and decommissioned privileged accounts across Delinea and CyberArk.</li>
+              <li>Supported EPM/OPM, SSL renewal, vulnerability remediation, EPV license cleanup, and CAB reviews.</li>
+              <li>Automated Vault log analysis and reporting with PowerShell; authored SOPs/KB articles and led team training.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Certifications & Education -->
+      <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div class="rounded-3xl bg-[#E9F5FC] border-2 border-[#256EA6]/25 p-6">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#1E4F78] mb-3">Certifications &amp; Digital Badges (6)</div>
+          <ul class="space-y-2 text-sm font-semibold text-[#2E1A0E]">
+            <li>• CyberArk Defender</li>
+            <li>• CyberArk PAM Administration</li>
+            <li>• CyberArk PAM Installation and Configuration</li>
+            <li>• Delinea Secret Services Associate</li>
+            <li>• CPM &amp; PSM Web App Plugin Development for Partners</li>
+            <li>• Generative AI Essentials (IBM Developer Skills Network / Coursera)</li>
+          </ul>
+        </div>
+        <div class="rounded-3xl bg-[#FEF2CC]/75 border-2 border-[#E59A23]/40 p-6 flex flex-col justify-between">
+          <div>
+            <div class="text-xs font-extrabold uppercase tracking-wider text-[#8C5832] mb-3">Education</div>
+            <div class="font-extrabold text-base text-[#4A2B18]">B.Tech in Civil Engineering</div>
+            <div class="text-sm text-[#6B4A35]">Madhav Institute of Technology and Science, Gwalior · 2019 – Jun 2023</div>
+            <div class="mt-3 pt-3 border-t border-[#8C5832]/20 text-xs text-[#5A331C] space-y-1">
+              <div><strong>Higher Secondary (Class XII):</strong> Kiddy’s Corner School, Gwalior, MP</div>
+              <div><strong>Secondary (Class X):</strong> Chaudhary Central Convent School, Bhind, MP</div>
+            </div>
+          </div>
+          <div class="mt-4 pt-3 border-t border-[#8C5832]/20">
+            <button type="button" data-action="download-cv" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#4A2B18] hover:bg-[#2E1A0E] text-[#FAF8F4] text-xs font-bold transition cursor-pointer">
+              <i data-lucide="download" class="w-3.5 h-3.5"></i>
+              <span>Download Full CV (PDF)</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== (04) COMPACT REFERRAL SECTION (NETLIFY FORMS ENABLED) ==================== -->
+    <section id="referral" class="bg-[#D6EDF9]/65 border-t-2 border-[#5A331C]/20 py-14 sm:py-20">
+      <div class="max-w-3xl mx-auto px-5">
+        <div class="rounded-3xl bg-[#FAF8F4] border-2 border-[#5A331C]/30 p-6 sm:p-8 shadow-md">
+          <div class="text-sm font-extrabold text-[#B64219] tracking-wide">(04) Referral</div>
+          <h2 class="mt-1 text-2xl sm:text-4xl font-black tracking-tight text-[#4A2B18]">Drop a referral or ID.</h2>
+          <p class="mt-2 text-sm text-[#6B4A35]">Know a CyberArk, PAM, or IAM opening? Share the details below—submissions go straight to Renu via Netlify Forms, with instant email and copy options.</p>
+
+          <form id="referralForm" name="referral" method="POST" data-netlify="true" class="mt-6 space-y-3">
+            <input type="hidden" name="form-name" value="referral" />
+
+            <div class="p-3 rounded-2xl bg-[#FEF2CC]/75 border border-[#E59A23]/55">
+              <label for="refIdInput" class="block text-[11px] font-extrabold uppercase tracking-wider text-[#8C5832] mb-1">Referral ID / Job Req Code *</label>
+              <input id="refIdInput" name="referral_id" type="text" required placeholder="e.g. REF-48219 or REQ-9041" class="w-full px-3.5 py-2 rounded-xl bg-[#FAF8F4] border border-[#5A331C]/25 text-sm font-mono font-bold text-[#2E1A0E] focus:outline-none focus:border-[#256EA6]" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input id="refNameInput" name="referrer_name" type="text" required placeholder="Your Name *" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F3ECE0]/60 border border-[#5A331C]/20 text-sm text-[#2E1A0E] focus:outline-none focus:border-[#256EA6]" />
+              <input id="refCompanyInput" name="company" type="text" required placeholder="Company *" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F3ECE0]/60 border border-[#5A331C]/20 text-sm text-[#2E1A0E] focus:outline-none focus:border-[#256EA6]" />
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <input id="refRoleInput" name="target_role" type="text" required placeholder="Target Role (e.g. CyberArk PAM) *" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F3ECE0]/60 border border-[#5A331C]/20 text-sm text-[#2E1A0E] focus:outline-none focus:border-[#256EA6]" />
+              <input id="refLinkInput" name="job_link" type="text" placeholder="Job Link (optional)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#F3ECE0]/60 border border-[#5A331C]/20 text-sm text-[#2E1A0E] focus:outline-none focus:border-[#256EA6]" />
+            </div>
+
+            <textarea id="refNoteInput" name="note" rows="2" placeholder="Quick note or referral instructions (optional)..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#F3ECE0]/60 border border-[#5A331C]/20 text-sm text-[#2E1A0E] focus:outline-none focus:border-[#256EA6] resize-none"></textarea>
+
+            <div class="flex flex-wrap items-center gap-2.5 pt-1">
+              <button type="submit" class="px-6 py-3 rounded-full bg-[#B64219] hover:bg-[#943412] text-[#FAF8F4] font-bold text-sm transition cursor-pointer">
+                Send referral
+              </button>
+              <button type="button" id="copyLatestRefBtn" class="px-5 py-3 rounded-full bg-[#E9F5FC] hover:bg-[#D6EDF9] border border-[#256EA6]/35 text-[#1E4F78] font-bold text-sm transition cursor-pointer">
+                Copy details
+              </button>
+              <a id="openMailRefLink" href="mailto:renuchaturvedi7571@gmail.com?subject=Referral%20for%20Renu%20Chaturvedi" class="px-5 py-3 rounded-full bg-[#FAF8F4] hover:bg-[#F3ECE0] border-2 border-[#5A331C]/40 text-[#4A2B18] font-bold text-sm transition">
+                Open email app
+              </a>
+            </div>
+          </form>
+
+          <div id="savedReferralsWrap" class="mt-5 space-y-2"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 3D RUBIK'S-CUBE INTERACTIVE FOOTER ==================== -->
+  <footer class="bg-[#4A2B18] text-[#FAF8F4] py-12 px-5">
+    <div class="max-w-5xl mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <div>
+          <div class="font-extrabold text-xl">Renu Chaturvedi<span class="text-[#E59A23]">.</span></div>
+          <div class="text-xs text-[#E9DFCE]/80">CyberArk PAM Engineer · Indore, Madhya Pradesh, India</div>
+        </div>
+        <button type="button" id="twistCubeBtn" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#FEF2CC] hover:bg-[#FCE39E] text-[#4A2B18] text-xs font-extrabold transition cursor-pointer">
+          <i data-lucide="box" class="w-3.5 h-3.5 text-[#B64219]"></i>
+          <span>Twist 3D Cubes</span>
+        </button>
+      </div>
+
+      <div id="rubikScene" class="rubik-scene grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="rubik-wrap cursor-pointer" data-action="copy-email">
+          <div class="rubik-cube">
+            <div class="rubik-face rubik-front bg-[#F3ECE0] text-[#4A2B18]">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#B64219]">01 // Email</span>
+              <div class="text-sm font-extrabold truncate">renuchaturvedi7571@gmail.com</div>
+            </div>
+            <div class="rubik-face rubik-bottom bg-[#B64219] text-[#FAF8F4]">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#FEF2CC]">Click to copy</span>
+              <div class="text-sm font-extrabold">Copy Email Address →</div>
+            </div>
+          </div>
+        </div>
+
+        <a href="https://www.linkedin.com/in/renu-chaturvedi-91986b229/" target="_blank" rel="noopener noreferrer" class="rubik-wrap block">
+          <div class="rubik-cube">
+            <div class="rubik-face rubik-front bg-[#D6EDF9] text-[#1E4F78]">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#256EA6]">02 // LinkedIn</span>
+              <div class="text-sm font-extrabold">Connect on LinkedIn</div>
+            </div>
+            <div class="rubik-face rubik-bottom bg-[#256EA6] text-[#FAF8F4]">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#D6EDF9]">Verified profile</span>
+              <div class="text-sm font-extrabold">Open LinkedIn ↗</div>
+            </div>
+          </div>
+        </a>
+
+        <div class="rubik-wrap cursor-pointer" data-action="download-cv">
+          <div class="rubik-cube">
+            <div class="rubik-face rubik-front bg-[#FEF2CC] text-[#4A2B18]">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#8C5832]">03 // Resume PDF</span>
+              <div class="text-sm font-extrabold">Download Original CV</div>
+            </div>
+            <div class="rubik-face rubik-bottom bg-[#E59A23] text-[#2E1A0E]">
+              <span class="text-[10px] font-bold uppercase tracking-wider">Instant PDF</span>
+              <div class="text-sm font-extrabold">Save CV PDF ↓</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="rubik-wrap cursor-pointer" id="replayGateBtn">
+          <div class="rubik-cube">
+            <div class="rubik-face rubik-front bg-[#FAF8F4] text-[#4A2B18]">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#517234]">04 // Vault Gate</span>
+              <div class="text-sm font-extrabold">Replay Fingerprint Lock</div>
+            </div>
+            <div class="rubik-face rubik-bottom bg-[#517234] text-[#FAF8F4]">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-[#FEF2CC]">Biometric Demo</span>
+              <div class="text-sm font-extrabold">Lock Screen Again ↺</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== PROJECT DETAIL MODAL ==================== -->
+  <div id="projectModal" class="modal-backdrop fixed inset-0 z-50 bg-[#2E1A0E]/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-panel w-full max-w-lg rounded-3xl bg-[#FAF8F4] border-2 border-[#5A331C]/35 shadow-2xl overflow-hidden">
+      <div class="p-5 bg-[#D6EDF9]/75 border-b border-[#5A331C]/15 flex items-start justify-between gap-3">
+        <div>
+          <div id="pmTag" class="text-[11px] font-extrabold uppercase tracking-wider text-[#B64219]">SELECTED WORK</div>
+          <h3 id="pmTitle" class="text-xl font-black text-[#4A2B18] mt-1">Title</h3>
+        </div>
+        <button type="button" id="closeProjectModal" class="px-3 py-1.5 rounded-full bg-[#FAF8F4] border border-[#5A331C]/30 text-xs font-bold text-[#4A2B18] cursor-pointer">Close</button>
+      </div>
+      <div class="p-6 space-y-4">
+        <p id="pmDesc" class="text-sm sm:text-base text-[#3E2718] leading-relaxed"></p>
+        <ul id="pmBullets" class="space-y-2 text-sm text-[#4A2B18] list-disc pl-5"></ul>
+        <div id="pmTags" class="flex flex-wrap gap-1.5 pt-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== CONTACT POP-UP MODAL ==================== -->
+  <div id="contactPopup" class="modal-backdrop fixed inset-0 z-50 bg-[#2E1A0E]/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-panel w-full max-w-md rounded-3xl bg-[#FAF8F4] border-2 border-[#5A331C]/35 shadow-2xl overflow-hidden">
+      <div class="p-5 bg-gradient-to-r from-[#D6EDF9] via-[#FEF2CC]/75 to-[#F3ECE0] border-b border-[#5A331C]/15 flex items-center justify-between gap-3">
+        <div>
+          <div class="text-[10px] font-extrabold uppercase tracking-widest text-[#256EA6]">DIRECT CHANNELS</div>
+          <h3 class="text-xl font-black text-[#4A2B18]">Get in touch with Renu</h3>
+        </div>
+        <button type="button" data-close-modal class="px-3 py-1.5 rounded-full bg-[#FAF8F4] border border-[#5A331C]/30 text-xs font-bold text-[#4A2B18] cursor-pointer">Close</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div class="p-3.5 rounded-2xl bg-[#F3ECE0] border border-[#5A331C]/20 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[10px] font-extrabold uppercase text-[#8C5832]">Email</div>
+            <div class="text-sm font-bold text-[#2E1A0E] truncate">renuchaturvedi7571@gmail.com</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-action="copy-email" class="px-2.5 py-1.5 rounded-full bg-[#FAF8F4] border border-[#5A331C]/25 text-xs font-bold text-[#4A2B18] cursor-pointer">Copy</button>
+            <a href="mailto:renuchaturvedi7571@gmail.com?subject=CyberArk%20PAM%20Opportunity" class="px-3 py-1.5 rounded-full bg-[#B64219] text-xs font-bold text-[#FAF8F4]">Mail</a>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <a href="https://www.linkedin.com/in/renu-chaturvedi-91986b229/" target="_blank" rel="noopener noreferrer" class="p-3.5 rounded-2xl bg-[#E9F5FC] hover:bg-[#D6EDF9] border border-[#256EA6]/30 flex items-center justify-between text-xs font-extrabold text-[#1E4F78]">
+            <span>LinkedIn</span>
+            <i data-lucide="external-link" class="w-4 h-4"></i>
+          </a>
+          <button type="button" data-action="download-cv" class="p-3.5 rounded-2xl bg-[#FEF2CC] hover:bg-[#FCE39E] border border-[#E59A23]/50 flex items-center justify-between text-xs font-extrabold text-[#4A2B18] cursor-pointer">
+            <span>Download CV</span>
+            <i data-lucide="download" class="w-4 h-4 text-[#B64219]"></i>
+          </button>
+        </div>
+        <div class="p-3.5 rounded-2xl bg-[#FAF8F4] border border-[#5A331C]/15 text-xs text-[#6B4A35] flex items-center justify-between">
+          <span><strong>Location:</strong> Indore, Madhya Pradesh, India</span>
+          <i data-lucide="map-pin" class="w-4 h-4 text-[#B64219]"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SECRET VAULT EASTER EGG POP-UP ==================== -->
+  <div id="vaultSecretPopup" class="modal-backdrop fixed inset-0 z-50 bg-[#2E1A0E]/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-panel w-full max-w-sm rounded-3xl bg-[#FAF8F4] border-2 border-[#E59A23] shadow-2xl p-6 text-center">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-[#FEF2CC] border-2 border-[#E59A23] flex items-center justify-center text-[#B64219]">
+        <i data-lucide="trophy" class="w-7 h-7"></i>
+      </div>
+      <div class="mt-3 text-[10px] font-mono font-extrabold uppercase tracking-[0.18em] text-[#256EA6]">EASTER EGG UNLOCKED</div>
+      <h3 class="mt-1 text-xl font-black text-[#4A2B18]">Master Key Holder!</h3>
+      <p class="mt-2 text-xs text-[#6B4A35] leading-relaxed">
+        You spun the CyberArk Vault 3 times! Fun fact: Renu cut CPM password rotation failures by <strong>60%</strong> and resolved <strong>200+</strong> privileged access incidents at Accenture.
+      </p>
+      <div class="mt-5 flex items-center justify-center gap-2">
+        <button type="button" data-action="download-cv" class="px-4 py-2 rounded-full bg-[#B64219] text-[#FAF8F4] text-xs font-bold cursor-pointer">Download CV</button>
+        <button type="button" data-close-modal class="px-4 py-2 rounded-full bg-[#F3ECE0] text-[#4A2B18] text-xs font-bold cursor-pointer">Nice!</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 translate-y-16 opacity-0 pointer-events-none transition-all duration-300 px-4 py-2.5 rounded-full bg-[#4A2B18] text-[#FAF8F4] text-xs font-bold shadow-lg border border-[#E59A23]/50">
+    <span id="toastMsg">Done!</span>
+  </div>
+
+  <script>
+    const RENU_PHOTO = "./renu_portrait.jpg";
+    const RENU_CV_PDF = "./Renu_Chaturvedi_PAM_Engineer.pdf";
+    const RENU_EMAIL = "renuchaturvedi7571@gmail.com";
+
+    const PROJECTS = [
+      {
+        id: "cpm",
+        badge: "-60% FAILURES",
+        title: "CPM Password Rotation & Troubleshooting",
+        summary: "Coordinated fixes for CPM change, verification, and reconciliation failures with system owners.",
+        bullets: [
+          "Corrected permissions and tuned CyberArk platform policy settings across managed systems.",
+          "Cut password rotation failure rates by 60% and streamlined manual & automated CPM reporting."
+        ],
+        tags: ["CyberArk CPM", "Platform Policies", "Reconciliation", "Least Privilege"]
+      },
+      {
+        id: "connectors",
+        badge: "CONNECTORS & APIs",
+        title: "PSM Web Connectors & CCP REST APIs",
+        summary: "Built PSM web connectors, AutoIt sign-in workflows, and CPM plugins for web and Windows apps.",
+        bullets: [
+          "Engineered custom AutoIt sign-in workflows and CPM plugins for enterprise applications.",
+          "Integrated applications with CyberArk Central Credential Provider (CCP) and REST APIs for automated credential retrieval."
+        ],
+        tags: ["PSM Web Connectors", "AutoIt", "CPM Plugins", "CyberArk CCP", "REST APIs"]
+      },
+      {
+        id: "migration",
+        badge: "MIGRATION & SSO",
+        title: "Legacy PAM Migration & Entra ID SAML SSO",
+        summary: "Migrated apps from a legacy PAM platform to CyberArk and modernized identity integrations.",
+        bullets: [
+          "Onboarded Windows, Linux, and database accounts via PVWA into Admin and CTP Safes.",
+          "Upgraded CPM, PVWA, PSM, and PTA; configured Microsoft Entra ID SAML SSO, LDAP, Active Directory, and SIEM."
+        ],
+        tags: ["PVWA", "PTA", "Microsoft Entra ID", "SAML SSO", "SIEM"]
+      },
+      {
+        id: "dr",
+        badge: "200+ ACCOUNTS",
+        title: "Vault DR Failover, Delinea & PowerShell",
+        summary: "Led Vault disaster recovery drills, Delinea non-compliance cleanup, and log automation.",
+        bullets: [
+          "Verified Digital Vault replication and executed DR failover and failback drills.",
+          "Reviewed 200+ non-compliant accounts in Delinea Secret Server and automated Vault log reporting with PowerShell."
+        ],
+        tags: ["Vault HA/DR", "Delinea Secret Server", "PowerShell", "SSL Renewal"]
+      }
+    ];
+
+    const SKILLS = [
+      { title: "PAM Platforms", items: ["CyberArk PAS", "Digital Vault", "EPV", "PVWA", "CPM", "PSM", "PTA", "CCP", "EPM", "OPM"] },
+      { title: "PAM Administration", items: ["Account Onboarding", "Admin & CTP Safes", "RBAC", "Least Privilege", "Rotation & Reconciliation", "CPM Reporting"] },
+      { title: "Delinea Secret Server", items: ["Non-Compliance Reporting", "License Reports", "Health Checks", "AD User Lookup"] },
+      { title: "Automation & Integration", items: ["PowerShell", "AutoIt", "CyberArk REST APIs", "PSM Web Connectors", "CPM Plugins"] },
+      { title: "Identity & Access", items: ["Active Directory", "LDAP", "Microsoft Entra ID", "SAML SSO", "Certificate Config"] },
+      { title: "Systems & Recovery", items: ["Windows & Linux", "Databases", "DNS & Ports", "SIEM / SNMP", "Vault HA / DR", "ServiceNow & CAB"] }
+    ];
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      const m = document.getElementById("toastMsg");
+      if (!t || !m) return;
+      m.textContent = msg;
+      t.classList.remove("translate-y-16", "opacity-0", "pointer-events-none");
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.add("translate-y-16", "opacity-0", "pointer-events-none"), 2600);
+    }
+
+    function copyTextSafe(text, label) {
+      const done = () => showToast(label || "Copied!");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    }
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      if (cb) cb();
+    }
+
+    function downloadOriginalCV() {
+      const a = document.createElement("a");
+      a.href = RENU_CV_PDF;
+      a.download = "Renu_Chaturvedi_PAM_Engineer.pdf";
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast("Downloading Renu_Chaturvedi_PAM_Engineer.pdf");
+    }
+
+    // ==================== FINGERPRINT VAULT ENTRY GATE ====================
+    function initFingerprintGate() {
+      const overlay = document.getElementById("vaultGateOverlay");
+      const box = document.getElementById("fpScannerBox");
+      const iconSvg = document.getElementById("fpIconSvg");
+      const encState = document.getElementById("fpEncryptedState");
+      const progressBar = document.getElementById("fpProgressBar");
+      const statusText = document.getElementById("fpStatusText");
+      const subtext = document.getElementById("fpSubtext");
+      const skipBtn = document.getElementById("fpSkipBtn");
+      const replayBtn = document.getElementById("replayGateBtn");
+      if (!overlay || !box) return;
+
+      let scanning = false;
+      let unlocked = false;
+      let scanRaf = null;
+
+      function unlockSite() {
+        unlocked = true;
+        scanning = false;
+        overlay.classList.add("is-unlocked");
+        document.body.style.overflow = "";
+      }
+
+      function resetGate() {
+        unlocked = false;
+        scanning = false;
+        if (scanRaf) cancelAnimationFrame(scanRaf);
+        overlay.classList.remove("is-unlocked");
+        box.classList.remove("is-scanning", "is-encrypted");
+        if (iconSvg) iconSvg.classList.remove("hidden");
+        if (encState) { encState.classList.add("hidden"); encState.classList.remove("flex"); }
+        if (progressBar) progressBar.style.width = "0%";
+        if (statusText) statusText.textContent = "AWAITING FINGERPRINT INPUT";
+        if (subtext) subtext.textContent = "Place your finger or tap the scanner box to unlock";
+        document.body.style.overflow = "hidden";
+      }
+
+      function startScan() {
+        if (scanning || unlocked) return;
+        scanning = true;
+        box.classList.add("is-scanning");
+        if (subtext) subtext.textContent = "Hold steady — verifying vault credentials...";
+
+        const duration = 2000;
+        const start = performance.now();
+
+        function tick(now) {
+          const elapsed = now - start;
+          const pct = Math.min(100, Math.round((elapsed / duration) * 100));
+          if (progressBar) progressBar.style.width = pct + "%";
+          if (statusText) statusText.textContent = `SCANNING BIOMETRIC HASH... ${pct}%`;
+
+          if (elapsed < duration) {
+            scanRaf = requestAnimationFrame(tick);
+          } else {
+            box.classList.remove("is-scanning");
+            box.classList.add("is-encrypted");
+            if (iconSvg) iconSvg.classList.add("hidden");
+            if (encState) { encState.classList.remove("hidden"); encState.classList.add("flex"); }
+            if (statusText) statusText.textContent = "ENCRYPTED // OPENING PORTFOLIO";
+            if (subtext) subtext.textContent = "Keys kept. Vaults calm.";
+            setTimeout(unlockSite, 900);
+          }
+        }
+        scanRaf = requestAnimationFrame(tick);
+      }
+
+      document.body.style.overflow = "hidden";
+      box.addEventListener("click", startScan);
+      box.addEventListener("pointerdown", startScan);
+      if (skipBtn) skipBtn.addEventListener("click", unlockSite);
+      if (replayBtn) replayBtn.addEventListener("click", () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        resetGate();
+      });
+    }
+
+    // ==================== INTERACTIVE VAULT WHEEL ====================
+    function initVaultWheel() {
+      const svg = document.getElementById("vaultSceneSvg");
+      const wheel = document.getElementById("vaultWheelGroup");
+      const btn = document.getElementById("rotateVaultBtn");
+      const hint = document.getElementById("vaultHintText");
+      let angle = 0;
+      const messages = [
+        "Vault rotated · 60% fewer CPM failures.",
+        "Vault sealed · 200+ incidents resolved.",
+        "Entra ID SAML SSO active · Keys kept.",
+        "HA/DR replication healthy · Vaults calm."
+      ];
+      let idx = 0;
+      function spin() {
+        angle += 135;
+        if (wheel) wheel.style.transform = `rotate(${angle}deg)`;
+        idx++;
+        if (idx === 3) {
+          if (hint) hint.textContent = "🎉 Secret unlocked! Root vault keys rotated & calm!";
+          showToast("🔓 Easter Egg: 3x Vault Spin Unlocked!");
+          const sec = document.getElementById("vaultSecretPopup"); if (sec) sec.classList.add("open");
+          if (typeof confetti === "function") {
+            confetti({ particleCount: 70, spread: 70, origin: { y: 0.65 }, colors: ["#B64219", "#E59A23", "#256EA6", "#719249"] });
+          }
+        } else {
+          if (hint) hint.textContent = messages[(idx - 1) % messages.length];
+        }
+      }
+      if (svg) svg.addEventListener("click", spin);
+      if (btn) btn.addEventListener("click", spin);
+    }
+
+    // ==================== RENDER WORK & SKILLS ====================
+    function renderWorkAndSkills() {
+      const wGrid = document.getElementById("workCardsGrid");
+      if (wGrid) {
+        wGrid.innerHTML = PROJECTS.map((p, i) => `
+          <button type="button" data-proj="${p.id}" class="text-left p-6 rounded-3xl bg-[#FAF8F4] hover:bg-[#FEF2CC]/60 border-2 border-[#5A331C]/20 hover:border-[#B64219] transition shadow-xs cursor-pointer group flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-full bg-[#D6EDF9] text-[#1E4F78] text-[10px] font-extrabold tracking-wider">${p.badge}</span>
+                <span class="text-xs font-mono font-bold text-[#8C5832]">0${i + 1}</span>
+              </div>
+              <h3 class="mt-3 text-xl font-extrabold text-[#4A2B18] group-hover:text-[#B64219] transition">${p.title}</h3>
+              <p class="mt-2 text-sm text-[#6B4A35] leading-relaxed">${p.summary}</p>
+            </div>
+            <div class="mt-4 pt-3 border-t border-[#5A331C]/10 flex items-center justify-between text-xs font-bold text-[#B64219]">
+              <span>Inspect details</span>
+              <i data-lucide="arrow-up-right" class="w-4 h-4"></i>
+            </div>
+          </button>
+        `).join("");
+
+        wGrid.querySelectorAll("[data-proj]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const proj = PROJECTS.find((x) => x.id === btn.getAttribute("data-proj"));
+            if (!proj) return;
+            document.getElementById("pmTag").textContent = proj.badge;
+            document.getElementById("pmTitle").textContent = proj.title;
+            document.getElementById("pmDesc").textContent = proj.summary;
+            document.getElementById("pmBullets").innerHTML = proj.bullets.map((b) => `<li>${b}</li>`).join("");
+            document.getElementById("pmTags").innerHTML = proj.tags.map((t) => `<span class="px-2.5 py-1 rounded-full bg-[#E9F5FC] text-[#1E4F78] text-xs font-bold">${t}</span>`).join("");
+            document.getElementById("projectModal").classList.add("open");
+          });
+        });
+      }
+
+      const sGrid = document.getElementById("skillsGrid");
+      if (sGrid) {
+        sGrid.innerHTML = SKILLS.map((s) => `
+          <div class="p-5 rounded-3xl bg-[#FAF8F4] border-2 border-[#5A331C]/15">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-[#B64219] mb-3">${s.title}</h3>
+            <div class="flex flex-wrap gap-1.5">
+              ${s.items.map((it) => `<span class="px-2.5 py-1 rounded-full bg-[#E9F5FC] text-[#2E1A0E] text-xs font-semibold border border-[#256EA6]/15">${it}</span>`).join("")}
+            </div>
+          </div>
+        `).join("");
+      }
+    }
+
+    // ==================== REFERRAL FORM ====================
+    const REF_KEY = "renu_vault_referrals_v2";
+    function loadRefs() {
+      try { return JSON.parse(localStorage.getItem(REF_KEY) || "[]"); } catch (e) { return window.__refs || []; }
+    }
+    function saveRefs(arr) {
+      window.__refs = arr;
+      try { localStorage.setItem(REF_KEY, JSON.stringify(arr)); } catch (e) {}
+    }
+
+    function initReferralForm() {
+      const form = document.getElementById("referralForm");
+      const wrap = document.getElementById("savedReferralsWrap");
+      const copyBtn = document.getElementById("copyLatestRefBtn");
+      const mailLink = document.getElementById("openMailRefLink");
+
+      function currentFormSummary() {
+        const refId = (document.getElementById("refIdInput").value || "").trim();
+        const name = (document.getElementById("refNameInput").value || "").trim();
+        const company = (document.getElementById("refCompanyInput").value || "").trim();
+        const role = (document.getElementById("refRoleInput").value || "").trim();
+        const link = (document.getElementById("refLinkInput").value || "").trim();
+        const note = (document.getElementById("refNoteInput").value || "").trim();
+        return `Referral ID: ${refId || "N/A"}\nCompany: ${company || "N/A"}\nRole: ${role || "N/A"}\nFrom: ${name || "N/A"}${link ? "\nLink: " + link : ""}${note ? "\nNote: " + note : ""}`;
+      }
+
+      function renderRefs() {
+        const list = loadRefs();
+        if (!wrap) return;
+        if (!list.length) { wrap.innerHTML = ""; return; }
+        wrap.innerHTML = list.slice(0, 3).map((r) => `
+          <div class="p-3.5 rounded-2xl bg-[#F3ECE0] border border-[#5A331C]/20 text-xs flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span class="px-2 py-0.5 rounded-md bg-[#FEF2CC] font-mono font-bold text-[#4A2B18]">ID: ${r.refId}</span>
+              <span class="font-bold text-[#2E1A0E] ml-1.5">${r.role} at ${r.company}</span>
+              <span class="text-[#6B4A35] ml-1">(${r.name})</span>
+            </div>
+            <span class="text-[11px] font-bold text-[#256EA6]">Saved</span>
+          </div>
+        `).join("");
+      }
+
+      if (copyBtn) {
+        copyBtn.addEventListener("click", () => copyTextSafe(currentFormSummary(), "Referral details copied!"));
+      }
+
+      if (form) {
+        form.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const refId = document.getElementById("refIdInput").value.trim();
+          const name = document.getElementById("refNameInput").value.trim();
+          const company = document.getElementById("refCompanyInput").value.trim();
+          const role = document.getElementById("refRoleInput").value.trim();
+          const link = document.getElementById("refLinkInput").value.trim();
+          const note = document.getElementById("refNoteInput").value.trim();
+          if (!refId || !name || !company || !role) return;
+
+          const bodyText = currentFormSummary();
+          if (mailLink) {
+            mailLink.href = `mailto:${RENU_EMAIL}?subject=${encodeURIComponent("Referral ID " + refId + " — " + role + " at " + company)}&body=${encodeURIComponent("Hi Renu,\n\n" + bodyText)}`;
+          }
+
+          try {
+            if (window.location.hostname.endsWith(".netlify.app")) {
+              const payload = new URLSearchParams({
+                "form-name": "referral",
+                referral_id: refId,
+                referrer_name: name,
+                company,
+                target_role: role,
+                job_link: link,
+                note
+              }).toString();
+              fetch("/", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: payload }).catch(() => {});
+            } else if (window.location.protocol === "https:") {
+              fetch("https://formsubmit.co/ajax/renuchaturvedi7571@gmail.com", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                body: JSON.stringify({
+                  _subject: `New Portfolio Referral: ${refId} (${role} at ${company})`,
+                  referral_id: refId,
+                  referrer_name: name,
+                  company,
+                  target_role: role,
+                  job_link: link || "Not provided",
+                  note: note || "None"
+                })
+              }).catch(() => {});
+            }
+          } catch (err) {}
+
+          const arr = loadRefs();
+          arr.unshift({ refId, name, company, role });
+          saveRefs(arr);
+          renderRefs();
+          form.reset();
+          showToast(`Referral ${refId} sent!`);
+          if (typeof confetti === "function") {
+            confetti({ particleCount: 55, spread: 60, origin: { y: 0.7 }, colors: ["#B64219", "#E59A23", "#256EA6", "#719249"] });
+          }
+        });
+      }
+      renderRefs();
+    }
+
+    // ==================== INTERACTIVE HERO PORTRAIT (WAVE / 3D TILT / CLEAN) ====================
+    function initHeroPortraitCanvas() {
+      const canvas = document.getElementById("distortionCanvas");
+      const stage = document.getElementById("portraitStage");
+      const coordEl = document.getElementById("cursorCoord");
+      const fallbackImg = document.getElementById("renuPortraitImg");
+      if (!canvas || !stage) return;
+
+      const ctx = canvas.getContext("2d");
+      const img = new Image();
+      let mode = "wave";
+      let mouse = { x: 0.5, y: 0.5, active: false, vx: 0 };
+      let target = { x: 0.5, y: 0.5 };
+      let ripple = { y: 0.5, strength: 0 };
+      let loaded = false;
+
+      function resize() {
+        const rect = stage.getBoundingClientRect();
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        canvas.width = Math.max(240, Math.floor(rect.width * dpr));
+        canvas.height = Math.max(240, Math.floor(rect.height * dpr));
+      }
+      img.onload = () => { loaded = true; resize(); };
+      img.onerror = () => { if (fallbackImg) fallbackImg.classList.remove("opacity-0"); };
+      img.src = RENU_PHOTO;
+      window.addEventListener("resize", resize);
+
+      stage.addEventListener("pointermove", (e) => {
+        const rect = stage.getBoundingClientRect();
+        const nx = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        const ny = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+        mouse.vx = (nx - target.x) * 3.5;
+        target.x = nx; target.y = ny; mouse.active = true;
+        if (coordEl) coordEl.textContent = `X:${String(Math.round(nx * 99)).padStart(2, "0")} Y:${String(Math.round(ny * 99)).padStart(2, "0")}`;
+        if (mode === "tilt") {
+          stage.style.transform = `perspective(850px) rotateX(${(0.5 - ny) * 14}deg) rotateY(${(nx - 0.5) * 14}deg)`;
+        }
+      });
+      stage.addEventListener("pointerleave", () => { mouse.active = false; target.x = 0.5; target.y = 0.5; stage.style.transform = ""; });
+      stage.addEventListener("pointerdown", (e) => {
+        const rect = stage.getBoundingClientRect();
+        ripple.y = (e.clientY - rect.top) / rect.height;
+        ripple.strength = 1.1;
+      });
+
+      const btns = { wave: document.getElementById("modeWaveBtn"), tilt: document.getElementById("modeTiltBtn"), clean: document.getElementById("modeCleanBtn") };
+      Object.entries(btns).forEach(([k, b]) => {
+        if (!b) return;
+        b.addEventListener("click", () => {
+          mode = k; stage.style.transform = "";
+          Object.entries(btns).forEach(([kk, bb]) => {
+            if (!bb) return;
+            bb.className = kk === k
+              ? "px-2 py-0.5 rounded-md bg-[#4A2B18] text-[#FAF8F4] cursor-pointer"
+              : "px-2 py-0.5 rounded-md text-[#6B4A35] hover:text-[#4A2B18] cursor-pointer";
+          });
+        });
+      });
+
+      let t = 0;
+      function draw() {
+        requestAnimationFrame(draw);
+        if (!loaded) return;
+        t += 0.036;
+        mouse.x += (target.x - mouse.x) * 0.12;
+        mouse.y += (target.y - mouse.y) * 0.12;
+        mouse.vx *= 0.88;
+        ripple.strength *= 0.94;
+
+        const w = canvas.width, h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+        const ia = img.width / img.height, ca = w / h;
+        let sx = 0, sy = 0, sw = img.width, sh = img.height;
+        if (ia > ca) { sw = img.height * ca; sx = (img.width - sw) / 2; }
+        else { sh = img.width / ca; sy = (img.height - sh) / 2; }
+
+        if (mode !== "wave") { ctx.drawImage(img, sx, sy, sw, sh, 0, 0, w, h); return; }
+
+        const slices = 36, sliceH = h / slices, srcH = sh / slices;
+        const energy = (mouse.active ? 1 : 0.16) + ripple.strength * 2.1;
+        for (let i = 0; i < slices; i++) {
+          const ny = i / slices;
+          const dy = ny - mouse.y;
+          const fall = Math.exp(-(dy * dy) * 14);
+          const wave = Math.sin(ny * 12 + t * 1.9 + mouse.x * 6) * (mouse.active ? 6.5 : 1.3) * fall;
+          const rip = Math.sin(Math.abs(ny - ripple.y) * 26 - t * 6) * 13 * ripple.strength * Math.exp(-Math.abs(ny - ripple.y) * 5);
+          const dx = (wave + mouse.vx * 24 * fall + rip) * (w / 480) * Math.min(energy, 2.3);
+          ctx.drawImage(img, sx, sy + i * srcH, sw, srcH + 1, dx - 5, i * sliceH, w + 10, sliceH + 1);
+        }
+      }
+      draw();
+    }
+
+    // ==================== FUN ELEMENTS (LEAF POP, HEALTH DIAGNOSTIC, 3D CUBES) ====================
+    function initInteractiveFun() {
+      // 1. Clickable autumn leaves
+      document.querySelectorAll("[data-leaf-pop]").forEach((btn) => {
+        btn.addEventListener("click", (e) => {
+          showToast("🍂 Autumn leaf popped!");
+          if (typeof confetti === "function") {
+            confetti({
+              particleCount: 28,
+              spread: 50,
+              origin: { x: e.clientX / window.innerWidth, y: e.clientY / window.innerHeight },
+              colors: ["#E59A23", "#B64219", "#719249", "#256EA6"]
+            });
+          }
+        });
+      });
+
+      // 2. Interactive CyberArk Vault Health Diagnostic
+      const diagBtn = document.getElementById("runDiagBtn");
+      const diagOut = document.getElementById("diagOutput");
+      if (diagBtn && diagOut) {
+        const lines = [
+          "[OK] Digital Vault HA/DR replication .......... SYNCED",
+          "[OK] CPM password rotation failure rate ....... -60% REDUCED",
+          "[OK] PSM web connectors & CCP REST APIs ....... ACTIVE",
+          "[OK] Microsoft Entra ID SAML SSO certs ........ VALID",
+          "[OK] Delinea Secret Server compliance ......... 200+ REVIEWED",
+          "✓ ALL VAULTS CALM. KEYS KEPT."
+        ];
+        diagBtn.addEventListener("click", () => {
+          diagOut.innerHTML = "";
+          lines.forEach((line, idx) => {
+            setTimeout(() => {
+              const div = document.createElement("div");
+              div.textContent = "> " + line;
+              if (idx === lines.length - 1) div.className = "text-[#FEF2CC] font-bold mt-1";
+              diagOut.appendChild(div);
+              if (idx === lines.length - 1 && typeof confetti === "function") {
+                confetti({ particleCount: 35, spread: 55, origin: { y: 0.7 }, colors: ["#E59A23", "#256EA6", "#B64219"] });
+              }
+            }, idx * 240);
+          });
+        });
+      }
+
+      // 3. Rubik's Cube Footer Twist + Copy Email
+      const twistBtn = document.getElementById("twistCubeBtn");
+      if (twistBtn) {
+        twistBtn.addEventListener("click", () => {
+          document.querySelectorAll("#rubikScene .rubik-cube").forEach((c, i) => {
+            setTimeout(() => c.classList.toggle("is-twisted"), i * 75);
+          });
+        });
+      }
+      document.querySelectorAll('[data-action="copy-email"]').forEach((el) => {
+        el.addEventListener("click", () => copyTextSafe(RENU_EMAIL, "Email copied: " + RENU_EMAIL));
+      });
+    }
+
+    // ==================== INIT ====================
+    document.addEventListener("DOMContentLoaded", () => {
+      const portrait = document.getElementById("renuPortraitImg");
+      if (portrait) portrait.src = RENU_PHOTO;
+
+      initFingerprintGate();
+      initHeroPortraitCanvas();
+      initInteractiveFun();
+      initVaultWheel();
+      renderWorkAndSkills();
+      initReferralForm();
+
+      if (window.lucide) lucide.createIcons();
+
+      // Mobile menu
+      const mBtn = document.getElementById("mobileMenuBtn");
+      const mMenu = document.getElementById("mobileMenu");
+      if (mBtn && mMenu) {
+        mBtn.addEventListener("click", () => mMenu.classList.toggle("hidden"));
+        mMenu.querySelectorAll(".mobile-nav-link").forEach((el) => el.addEventListener("click", () => mMenu.classList.add("hidden")));
+      }
+
+      // Modal close
+      const pm = document.getElementById("projectModal");
+      const closePm = document.getElementById("closeProjectModal");
+      if (closePm && pm) closePm.addEventListener("click", () => pm.classList.remove("open"));
+      if (pm) pm.addEventListener("click", (e) => { if (e.target === pm) pm.classList.remove("open"); });
+      document.querySelectorAll("[data-open-modal]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const el = document.getElementById(btn.getAttribute("data-open-modal"));
+          if (el) el.classList.add("open");
+        });
+      });
+      document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          document.querySelectorAll(".modal-backdrop.open").forEach((m) => m.classList.remove("open"));
+        });
+      });
+      document.querySelectorAll(".modal-backdrop").forEach((m) => {
+        m.addEventListener("click", (e) => { if (e.target === m) m.classList.remove("open"); });
+      });
+
+      // Download CV actions
+      document.querySelectorAll('[data-action="download-cv"]').forEach((el) => {
+        el.addEventListener("click", downloadOriginalCV);
+      });
+    });
+  </script>
+</body>
+</html>
