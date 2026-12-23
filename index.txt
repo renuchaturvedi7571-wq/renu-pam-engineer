@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Renu. — Keys kept. Vaults calm.</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    :root {
+      --ice: #EEF7FB;
+      --sky: #CFE8F5;
+      --tan: #F7E6CD;
+      --cream: #FFFDF8;
+      --forest: #31552B;
+      --rust: #B4481F;
+      --brown: #6B4226;
+      --dark-brown: #3B2618;
+      --term-green: #BFE3A0;
+      --gold: #E5A229;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--ice);
+      color: var(--dark-brown);
+      font-family: "Figtree", "Inter", system-ui, -apple-system, sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-display {
+      font-family: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+    }
+
+    /* Signature asymmetric leaf-like card border radius (6px 34px) */
+    .leaf-card {
+      background-color: var(--cream);
+      border: 2px solid var(--brown);
+      border-radius: 6px 34px 6px 34px;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+    }
+    .leaf-card-interactive:hover {
+      transform: translateY(-4px);
+      box-shadow: 0 10px 24px rgba(107, 66, 38, 0.12);
+    }
+
+    /* D-shaped / Arch Hero Portrait Frame */
+    .portrait-arch {
+      border-radius: 44% 44% 44% 8px;
+      border: 2px solid var(--brown);
+      box-shadow: 10px 10px 0 var(--cream), 10px 10px 0 2px var(--brown);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .portrait-arch:hover {
+      transform: translate(-2px, -3px) rotate(-1deg);
+    }
+
+    /* Simulated Fingerprint Vault Entry Overlay */
+    #vaultGateOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at 22% 18%, #CFE8F5 0%, #EEF7FB 50%, #F7E6CD 100%);
+      transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #vaultGateOverlay.is-unlocked {
+      opacity: 0;
+      transform: scale(1.04);
+      pointer-events: none;
+    }
+    @keyframes scanSweep {
+      0%, 100% { top: 14%; opacity: 0.95; }
+      50% { top: 82%; opacity: 1; }
+    }
+    .fp-scan-beam {
+      position: absolute;
+      left: 12%;
+      right: 12%;
+      height: 3px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, #31552B, #E5A229, transparent);
+      box-shadow: 0 0 12px rgba(49, 85, 43, 0.75);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .fp-box.is-scanning .fp-scan-beam {
+      opacity: 1;
+      animation: scanSweep 0.9s ease-in-out infinite;
+    }
+    .fp-ridge {
+      transition: stroke 0.35s ease, stroke-opacity 0.35s ease;
+    }
+    .fp-box.is-scanning .fp-ridge {
+      stroke: #31552B;
+      stroke-opacity: 0.95;
+    }
+    .fp-box.is-encrypted {
+      border-color: #31552B;
+      background: linear-gradient(135deg, #CFE8F5, #F7E6CD);
+      box-shadow: 0 0 0 8px rgba(49, 85, 43, 0.16);
+    }
+
+    /* Ambient drifting autumn leaves */
+    @keyframes leafFall {
+      0% { transform: translateY(-40px) translateX(0) rotate(0deg); opacity: 0; }
+      12% { opacity: 0.9; }
+      88% { opacity: 0.9; }
+      100% { transform: translateY(96vh) translateX(32px) rotate(240deg); opacity: 0; }
+    }
+    .falling-leaf {
+      position: fixed;
+      top: -30px;
+      z-index: 30;
+      cursor: pointer;
+      animation: leafFall linear infinite;
+    }
+
+    /* Interactive Vault Wheel */
+    #vaultWheelGroup {
+      transform-origin: 200px 142px;
+      transition: transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    /* Modals */
+    .modal-backdrop {
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .modal-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-panel {
+      transform: translateY(14px) scale(0.97);
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .modal-backdrop.open .modal-panel {
+      transform: translateY(0) scale(1);
+    }
+  </style>
+</head>
+<body class="selection:bg-[#F7E6CD] selection:text-[#3B2618]">
+
+  <!-- ==================== FINGERPRINT VAULT ENTRY SCREEN ==================== -->
+  <div id="vaultGateOverlay" role="dialog" aria-modal="true" aria-label="Vault Fingerprint Verification">
+    <div class="relative w-full max-w-sm mx-4 leaf-card shadow-2xl p-7 text-center">
+      <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#31552B] text-[#FFFDF8] text-[10px] font-bold uppercase tracking-[0.16em]">
+        <span class="w-1.5 h-1.5 rounded-full bg-[#BFE3A0] animate-pulse"></span>
+        <span>PAM VAULT GATEWAY</span>
+      </div>
+
+      <h2 class="font-display mt-4 text-2xl font-extrabold tracking-tight text-[#3B2618]">
+        Renu<span class="text-[#B4481F]">.</span>
+      </h2>
+      <p id="fpSubtext" class="mt-1 text-xs text-[#6B4226]">Place your finger or tap the box to unlock</p>
+
+      <div class="mt-6 flex justify-center">
+        <button type="button" id="fpScannerBox" class="fp-box relative w-44 h-44 rounded-3xl bg-[#EEF7FB] hover:bg-[#F7E6CD]/75 border-2 border-[#6B4226] flex flex-col items-center justify-center transition-all duration-300 cursor-pointer select-none focus:outline-none">
+          <span class="absolute top-3 left-3 w-4 h-4 border-t-2 border-l-2 border-[#6B4226] rounded-tl-md"></span>
+          <span class="absolute top-3 right-3 w-4 h-4 border-t-2 border-r-2 border-[#6B4226] rounded-tr-md"></span>
+          <span class="absolute bottom-3 left-3 w-4 h-4 border-b-2 border-l-2 border-[#6B4226] rounded-bl-md"></span>
+          <span class="absolute bottom-3 right-3 w-4 h-4 border-b-2 border-r-2 border-[#6B4226] rounded-br-md"></span>
+
+          <div class="fp-scan-beam"></div>
+
+          <svg id="fpIconSvg" class="w-24 h-24 transition-all duration-300" viewBox="0 0 100 100" fill="none" stroke-linecap="round">
+            <path class="fp-ridge" d="M50 18 C32 18 20 31 20 50 C20 62 24 72 30 80" stroke="#6B4226" stroke-opacity="0.72" stroke-width="3.2" />
+            <path class="fp-ridge" d="M50 18 C68 18 80 31 80 50 C80 61 77 70 72 78" stroke="#6B4226" stroke-opacity="0.72" stroke-width="3.2" />
+            <path class="fp-ridge" d="M50 26 C37 26 28 36 28 50 C28 60 31 69 37 78" stroke="#B4481F" stroke-opacity="0.78" stroke-width="3.2" />
+            <path class="fp-ridge" d="M50 26 C63 26 72 36 72 50 C72 59 69 68 63 77" stroke="#B4481F" stroke-opacity="0.78" stroke-width="3.2" />
+            <path class="fp-ridge" d="M50 34 C41 34 36 41 36 50 C36 60 40 69 47 79" stroke="#6B4226" stroke-opacity="0.88" stroke-width="3.2" />
+            <path class="fp-ridge" d="M50 34 C59 34 64 41 64 50 C64 58 61 66 56 75" stroke="#6B4226" stroke-opacity="0.88" stroke-width="3.2" />
+            <path class="fp-ridge" d="M50 42 C46 42 44 46 44 51 C44 60 48 67 54 73" stroke="#3B2618" stroke-opacity="0.92" stroke-width="3.2" />
+            <path class="fp-ridge" d="M50 42 C54 42 56 46 56 51 C56 56 54 61 51 65" stroke="#3B2618" stroke-opacity="0.92" stroke-width="3.2" />
+          </svg>
+
+          <div id="fpEncryptedState" class="hidden flex-col items-center justify-center">
+            <div class="w-12 h-12 rounded-2xl bg-[#31552B] text-[#FFFDF8] flex items-center justify-center shadow-md mb-2">
+              <i data-lucide="shield-check" class="w-7 h-7"></i>
+            </div>
+            <div class="font-display text-lg font-extrabold tracking-[0.16em] text-[#31552B]">ENCRYPTED</div>
+            <div class="text-[10px] font-mono font-bold text-[#B4481F] mt-0.5">KEYS KEPT · VAULTS CALM</div>
+          </div>
+        </button>
+      </div>
+
+      <div class="mt-5">
+        <div class="w-full h-1.5 rounded-full bg-[#F7E6CD] overflow-hidden border border-[#6B4226]/30">
+          <div id="fpProgressBar" class="h-full w-0 rounded-full bg-gradient-to-r from-[#B4481F] via-[#E5A229] to-[#31552B] transition-all duration-100"></div>
+        </div>
+        <div id="fpStatusText" class="mt-2.5 text-[11px] font-mono font-bold uppercase tracking-[0.14em] text-[#6B4226]">
+          AWAITING FINGERPRINT INPUT
+        </div>
+      </div>
+
+      <button type="button" id="fpSkipBtn" class="mt-5 text-xs font-bold text-[#6B4226] hover:text-[#B4481F] underline underline-offset-4 cursor-pointer">
+        Skip verification
+      </button>
+    </div>
+  </div>
+
+  <!-- Clickable Drifting Autumn Leaves -->
+  <button type="button" data-leaf-pop aria-label="Pop leaf" class="falling-leaf w-5 h-5 text-[#E5A229]" style="left: 16%; animation-duration: 14s; animation-delay: 0s;">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C7 7 5 12 7 18c5-2 10-5 12-11-2-2-4-4-7-5z"/></svg>
+  </button>
+  <button type="button" data-leaf-pop aria-label="Pop leaf" class="falling-leaf w-4 h-4 text-[#B4481F]" style="left: 52%; animation-duration: 18s; animation-delay: 4s;">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C7 7 5 12 7 18c5-2 10-5 12-11-2-2-4-4-7-5z"/></svg>
+  </button>
+  <button type="button" data-leaf-pop aria-label="Pop leaf" class="falling-leaf w-5 h-5 text-[#E5A229]" style="left: 82%; animation-duration: 16s; animation-delay: 8s;">
+    <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C7 7 5 12 7 18c5-2 10-5 12-11-2-2-4-4-7-5z"/></svg>
+  </button>
+
+  <!-- ==================== 1. HEADER / NAV BAR ==================== -->
+  <header class="sticky top-0 z-40 bg-[#CFE8F5]/95 backdrop-blur-md border-b-2 border-[#6B4226]">
+    <div class="max-w-6xl mx-auto px-5 py-3 flex items-center justify-between gap-4">
+      <a href="#top" class="font-display text-xl font-extrabold tracking-tight text-[#3B2618]">
+        Renu<span class="text-[#B4481F]">.</span>
+      </a>
+
+      <!-- Desktop 5 Pill Nav Buttons -->
+      <nav class="hidden md:flex items-center gap-2.5 text-[13.5px] font-bold">
+        <a href="#top" class="px-4 py-1.5 rounded-full bg-[#FFFDF8] hover:bg-[#F7E6CD] border border-[#6B4226] text-[#3B2618] transition">Home</a>
+        <a href="#work" class="px-4 py-1.5 rounded-full bg-[#FFFDF8] hover:bg-[#F7E6CD] border border-[#6B4226] text-[#3B2618] transition">Work</a>
+        <a href="#skills" class="px-4 py-1.5 rounded-full bg-[#FFFDF8] hover:bg-[#F7E6CD] border border-[#6B4226] text-[#3B2618] transition">Skills</a>
+        <a href="#journey" class="px-4 py-1.5 rounded-full bg-[#FFFDF8] hover:bg-[#F7E6CD] border border-[#6B4226] text-[#3B2618] transition">Journey</a>
+        <a href="#referral" class="px-4 py-1.5 rounded-full bg-[#31552B] hover:bg-[#24401F] border border-[#31552B] text-[#FFFDF8] transition">Referral</a>
+      </nav>
+
+      <!-- Mobile Pill Menu Button -->
+      <button type="button" id="mobileMenuBtn" class="md:hidden inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#FFFDF8] border-2 border-[#6B4226] text-sm font-bold text-[#3B2618] cursor-pointer">
+        <i data-lucide="menu" class="w-4 h-4"></i>
+        <span>Menu</span>
+      </button>
+    </div>
+
+    <!-- Mobile Dropdown -->
+    <div id="mobileMenu" class="hidden md:hidden bg-[#FFFDF8] border-t-2 border-[#6B4226]/20 px-5 py-4">
+      <div class="grid grid-cols-2 gap-2 text-sm font-bold text-[#3B2618]">
+        <a href="#top" class="mobile-nav-link px-3 py-2 rounded-full bg-[#EEF7FB] border border-[#6B4226]/30 text-center">Home</a>
+        <a href="#work" class="mobile-nav-link px-3 py-2 rounded-full bg-[#EEF7FB] border border-[#6B4226]/30 text-center">Work</a>
+        <a href="#skills" class="mobile-nav-link px-3 py-2 rounded-full bg-[#F7E6CD] border border-[#6B4226]/30 text-center">Skills</a>
+        <a href="#journey" class="mobile-nav-link px-3 py-2 rounded-full bg-[#CFE8F5] border border-[#6B4226]/30 text-center">Journey</a>
+        <a href="#referral" class="mobile-nav-link px-3 py-2 rounded-full bg-[#31552B] text-white text-center col-span-2">Referral</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================== 2. HERO SECTION (#top) ==================== -->
+    <section id="top" class="relative bg-[#CFE8F5] pt-10 sm:pt-14 overflow-hidden">
+      <!-- Faint Cybersecurity Watermarks (Padlock left, Concentric Vault Dial right) -->
+      <div aria-hidden="true" class="absolute inset-0 pointer-events-none overflow-hidden">
+        <svg class="absolute top-28 -left-6 w-48 h-48 text-[#6B4226]" viewBox="0 0 180 180" fill="none">
+          <g stroke="currentColor" stroke-opacity="0.12" stroke-width="2">
+            <rect x="46" y="76" width="68" height="54" rx="10" />
+            <path d="M60 76 V56 C60 40 100 40 100 56 V76" />
+            <circle cx="80" cy="100" r="6" />
+            <line x1="80" y1="106" x2="80" y2="117" />
+          </g>
+        </svg>
+        <svg class="absolute top-6 right-4 sm:right-12 w-72 h-72 sm:w-96 sm:h-96 text-[#6B4226]" viewBox="0 0 300 300" fill="none">
+          <g stroke="currentColor" stroke-opacity="0.11" stroke-width="1.6">
+            <circle cx="150" cy="150" r="134" stroke-dasharray="8 10" />
+            <circle cx="150" cy="150" r="106" stroke-dasharray="22 10" />
+            <circle cx="150" cy="150" r="78" />
+          </g>
+        </svg>
+      </div>
+
+      <div class="relative z-10 max-w-6xl mx-auto px-5">
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+          <!-- Left Column -->
+          <div class="lg:col-span-7">
+            <span class="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#31552B] text-[#FFFDF8] text-[13.5px] font-bold shadow-xs">
+              <span class="w-2 h-2 rounded-full bg-[#BFE3A0]"></span>
+              Open to CyberArk and PAM roles
+            </span>
+
+            <h1 class="font-display mt-5 text-6xl sm:text-7xl lg:text-[6.2rem] font-extrabold tracking-[-0.03em] leading-[1.01]">
+              <span class="block text-[#6B4226]">Keys kept.</span>
+              <span class="block text-[#B4481F]">Vaults</span>
+              <span class="block text-[#B4481F]">calm.</span>
+            </h1>
+
+            <p class="mt-6 text-base sm:text-lg text-[#3B2618] leading-relaxed max-w-xl">
+              I'm <strong class="font-bold">Renu Chaturvedi</strong>, a CyberArk engineer in Indore. I spent 3+ years at Accenture implementing privileged access management and supporting it at L2/L3.
+            </p>
+
+            <!-- 3 Horizontal Pill Buttons: Refer me | LinkedIn | Download CV -->
+            <div class="mt-7 flex flex-wrap items-center gap-3">
+              <a href="#referral" class="px-6 py-3 rounded-full bg-[#B4481F] hover:bg-[#923816] border-2 border-[#B4481F] text-[#FFFDF8] font-bold text-sm sm:text-base transition">
+                Refer me
+              </a>
+              <a href="https://www.linkedin.com/in/renu-chaturvedi-91986b229/" target="_blank" rel="noopener noreferrer" class="px-6 py-3 rounded-full bg-[#FFFDF8] hover:bg-[#F7E6CD] border-2 border-[#6B4226] text-[#3B2618] font-bold text-sm sm:text-base transition">
+                LinkedIn
+              </a>
+              <button type="button" data-action="download-cv" class="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#FFFDF8] hover:bg-[#F7E6CD] border-2 border-[#6B4226] text-[#3B2618] font-bold text-sm sm:text-base transition cursor-pointer">
+                <i data-lucide="download" class="w-4 h-4 text-[#B4481F]"></i>
+                <span>Download CV</span>
+              </button>
+              <button type="button" data-open-modal="contactPopup" class="inline-flex items-center gap-1.5 px-5 py-3 rounded-full bg-[#EEF7FB] hover:bg-[#FFFDF8] border-2 border-[#6B4226]/70 text-[#3B2618] font-bold text-sm sm:text-base transition cursor-pointer">
+                <i data-lucide="mail" class="w-4 h-4 text-[#31552B]"></i>
+                <span>Contact</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Column: Arch / D-Shaped Large Portrait Frame -->
+          <div class="lg:col-span-5 flex justify-center lg:justify-end">
+            <button type="button" data-open-modal="contactPopup" title="Tap to open Renu's quick contact pop-up" class="portrait-arch relative w-72 h-80 sm:w-80 sm:h-96 overflow-hidden bg-[#FFFDF8] cursor-pointer block text-left">
+              <img id="renuPortraitImg" alt="Renu Chaturvedi" class="w-full h-full object-cover" />
+              <span class="absolute bottom-3 left-3 px-3 py-1 rounded-full bg-[#FFFDF8]/92 border border-[#6B4226] text-[11px] font-bold text-[#3B2618]">
+                Tap for Contact &amp; CV
+              </span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Illustrated Hill & Interactive Vault Scene -->
+      <div class="relative mt-10 w-full">
+        <svg id="vaultSceneSvg" viewBox="0 0 400 185" preserveAspectRatio="xMidYMax slice" class="w-full h-48 sm:h-64 block cursor-pointer select-none" aria-label="Tap the vault for a surprise">
+          <!-- Clouds & Golden Sun -->
+          <ellipse cx="92" cy="46" rx="34" ry="12" fill="#FFFFFF" fill-opacity="0.94" />
+          <ellipse cx="110" cy="40" rx="18" ry="10" fill="#FFFFFF" fill-opacity="0.94" />
+          <ellipse cx="238" cy="34" rx="22" ry="8" fill="#FFFFFF" fill-opacity="0.9" />
+          <circle cx="334" cy="44" r="24" fill="#E5A229" />
+          <!-- Layered Rolling Green Hills -->
+          <path d="M0 130 Q95 74 205 122 T400 106 V185 H0 Z" fill="#709148" />
+          <path d="M0 152 Q130 96 260 142 T400 130 V185 H0 Z" fill="#31552B" />
+          <!-- Flanking Autumn Trees -->
+          <rect x="44" y="126" width="7" height="32" rx="3" fill="#6B4226" />
+          <circle cx="47" cy="114" r="20" fill="#B4481F" />
+          <circle cx="64" cy="124" r="15" fill="#E5A229" />
+          <circle cx="30" cy="126" r="13" fill="#D97828" />
+
+          <rect x="342" y="112" width="7" height="44" rx="3" fill="#6B4226" />
+          <circle cx="345" cy="98" r="22" fill="#E5A229" />
+          <circle cx="364" cy="112" r="16" fill="#B4481F" />
+          <circle cx="326" cy="116" r="14" fill="#D97828" />
+          <!-- Ground Strip -->
+          <rect x="0" y="154" width="400" height="31" fill="#6B4226" />
+          <!-- Centerpiece Interactive Vault Door -->
+          <g id="vaultWheelGroup">
+            <circle cx="200" cy="142" r="38" fill="#6B4226" stroke="#3B2618" stroke-width="3" />
+            <circle cx="200" cy="142" r="28" fill="#8C5832" stroke="#FFFDF8" stroke-width="2" stroke-opacity="0.45" />
+            <g stroke="#FFFDF8" stroke-width="4" stroke-linecap="round">
+              <line x1="200" y1="118" x2="200" y2="166" />
+              <line x1="176" y1="142" x2="224" y2="142" />
+              <line x1="183" y1="125" x2="217" y2="159" />
+              <line x1="217" y1="125" x2="183" y2="159" />
+            </g>
+            <circle cx="200" cy="142" r="8" fill="#E5A229" stroke="#3B2618" stroke-width="2.5" />
+          </g>
+        </svg>
+
+        <!-- Brown Ground Caption + Floating Pill Prompt -->
+        <div class="bg-[#6B4226] text-[#FFFDF8] py-4 px-5 text-center border-b-2 border-[#3B2618]">
+          <div id="vaultHintText" class="text-sm sm:text-base font-bold">Psst. Tap the vault.</div>
+          <button type="button" id="tapVaultSurpriseBtn" class="mt-2 inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#3B2618] hover:bg-[#28180E] text-[#FFFDF8] text-xs font-bold border border-[#E5A229]/50 transition cursor-pointer">
+            <span>Tap the vault for a surprise</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== (01) SELECTED WORK (#work) ==================== -->
+    <section id="work" class="relative bg-[#EEF7FB] py-16 sm:py-24 overflow-hidden">
+      <!-- Faint circuit & shield watermarks -->
+      <div aria-hidden="true" class="absolute inset-0 pointer-events-none">
+        <svg class="absolute top-10 right-8 w-52 h-52 text-[#6B4226]" viewBox="0 0 200 200" fill="none">
+          <g stroke="currentColor" stroke-opacity="0.1" stroke-width="2">
+            <path d="M20 40 H90 L120 70 H180" />
+            <path d="M40 90 H100 L130 120 H180" />
+            <circle cx="180" cy="70" r="4" />
+            <circle cx="180" cy="120" r="4" />
+          </g>
+        </svg>
+        <svg class="absolute bottom-8 left-8 w-44 h-44 text-[#31552B]" viewBox="0 0 180 180" fill="none">
+          <path d="M90 22 L144 44 V88 C144 124 121 150 90 162 C59 150 36 124 36 88 V44 L90 22 Z" stroke="currentColor" stroke-opacity="0.1" stroke-width="2.5" />
+          <circle cx="90" cy="84" r="9" stroke="currentColor" stroke-opacity="0.1" stroke-width="2.5" />
+        </svg>
+      </div>
+
+      <div class="relative z-10 max-w-6xl mx-auto px-5">
+        <div class="font-display text-base font-extrabold text-[#B4481F]">(01) Selected work</div>
+        <h2 class="font-display mt-2 text-4xl sm:text-6xl font-extrabold tracking-tight text-[#3B2618]">Fixes that stayed fixed</h2>
+
+        <div id="workCardsGrid" class="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <!-- Populated by JS -->
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== (02) WHAT I DO (#skills) ==================== -->
+    <section id="skills" class="relative bg-[#F7E6CD] py-16 sm:py-24 border-y-2 border-[#6B4226]/20 overflow-hidden">
+      <div class="relative z-10 max-w-6xl mx-auto px-5">
+        <div class="font-display text-base font-extrabold text-[#B4481F]">(02) What I do</div>
+        <h2 class="font-display mt-2 text-4xl sm:text-6xl font-extrabold tracking-tight text-[#3B2618]">Four kinds of guard duty</h2>
+
+        <div class="mt-10 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          <div class="leaf-card p-6">
+            <h3 class="font-display text-2xl font-extrabold text-[#3B2618]">Implement</h3>
+            <p class="mt-2.5 text-sm sm:text-base text-[#3B2618]/85 leading-relaxed">CyberArk and CPM installation support; upgrades of CPM, PVWA, PSM, PTA; vendor security patches and SSL renewal.</p>
+          </div>
+          <div class="leaf-card p-6">
+            <h3 class="font-display text-2xl font-extrabold text-[#3B2618]">Administer</h3>
+            <p class="mt-2.5 text-sm sm:text-base text-[#3B2618]/85 leading-relaxed">Account onboarding, Admin and CTP Safes, least privilege, platform policies, rotation/reconciliation, and Delinea Secret Server reviews.</p>
+          </div>
+          <div class="leaf-card p-6">
+            <h3 class="font-display text-2xl font-extrabold text-[#3B2618]">Integrate and automate</h3>
+            <p class="mt-2.5 text-sm sm:text-base text-[#3B2618]/85 leading-relaxed">LDAP, Active Directory, SIEM, SAML SSO with Microsoft Entra ID, PowerShell log automation, AutoIt, and CyberArk REST APIs.</p>
+          </div>
+          <div class="leaf-card p-6">
+            <h3 class="font-display text-2xl font-extrabold text-[#3B2618]">Support</h3>
+            <p class="mt-2.5 text-sm sm:text-base text-[#3B2618]/85 leading-relaxed">L2/L3 tickets within SLA, P1/P2 incident calls, daily Vault health and PSM session monitoring, DNS and port troubleshooting.</p>
+          </div>
+        </div>
+
+        <!-- Wrapped Skills Pill Strip -->
+        <div class="mt-10 flex flex-wrap gap-2.5">
+          <span class="px-4 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">Digital Vault</span>
+          <span class="px-4 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">EPV</span>
+          <span class="px-4 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">PVWA</span>
+          <span class="px-4 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">CPM</span>
+          <span class="px-4 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">PSM</span>
+          <span class="px-4 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">PTA</span>
+          <span class="px-4 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">CCP</span>
+          <span class="px-4 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">EPM</span>
+          <span class="px-4 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">OPM</span>
+          <span class="px-4 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">Windows</span>
+          <span class="px-4 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">Linux</span>
+          <span class="px-4 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">ServiceNow</span>
+          <span class="px-4 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">RCA</span>
+          <span class="px-4 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">Change control</span>
+        </div>
+
+        <!-- Interactive Widget Card: Try a password rotation -->
+        <div class="mt-10 leaf-card p-6 sm:p-8">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h3 class="font-display text-2xl font-extrabold text-[#3B2618]">Try a password rotation</h3>
+            <span class="text-xs font-bold text-[#31552B] bg-[#EEF7FB] px-3 py-1 rounded-full border border-[#31552B]/30">CPM Policy Simulator</span>
+          </div>
+          <div class="mt-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div id="pwdDisplay" class="flex-1 px-5 py-3.5 rounded-2xl bg-[#3B2618] text-[#BFE3A0] font-mono text-xl sm:text-2xl font-bold tracking-wide overflow-x-auto">
+              Autumn-Leaf-2026!
+            </div>
+            <button type="button" id="rotatePwdBtn" class="px-6 py-3.5 rounded-full bg-[#B4481F] hover:bg-[#923816] text-[#FFFDF8] font-bold text-sm sm:text-base transition cursor-pointer shrink-0">
+              Rotate it
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== (03) IN NUMBERS ==================== -->
+    <section class="bg-[#31552B] text-[#FFFFFF] py-16 sm:py-24">
+      <div class="max-w-6xl mx-auto px-5">
+        <div class="font-display text-base font-extrabold text-[#BFE3A0]">(03) In numbers</div>
+        <h2 class="font-display mt-2 text-4xl sm:text-6xl font-extrabold tracking-tight">Resolved, not just logged</h2>
+
+        <div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-8">
+          <div class="border-t border-white/25 pt-5">
+            <div class="font-display text-6xl sm:text-7xl font-extrabold text-[#F7E6CD]">3+</div>
+            <p class="mt-2 text-base text-white/90">years in privileged access management</p>
+          </div>
+          <div class="border-t border-white/25 pt-5">
+            <div class="font-display text-6xl sm:text-7xl font-extrabold text-[#F7E6CD]">200+</div>
+            <p class="mt-2 text-base text-white/90">password, authentication and session incidents resolved</p>
+          </div>
+          <div class="border-t border-white/25 pt-5">
+            <div class="font-display text-6xl sm:text-7xl font-extrabold text-[#F7E6CD]">60%</div>
+            <p class="mt-2 text-base text-white/90">fewer password rotation failures</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== (04) JOURNEY (#journey) ==================== -->
+    <section id="journey" class="bg-[#CFE8F5] py-16 sm:py-24">
+      <div class="max-w-6xl mx-auto px-5">
+        <div class="font-display text-base font-extrabold text-[#B4481F]">(04) Journey</div>
+        <h2 class="font-display mt-2 text-4xl sm:text-6xl font-extrabold tracking-tight text-[#3B2618]">From civil engineer to vault keeper</h2>
+
+        <div class="mt-10 space-y-5 max-w-3xl">
+          <div class="leaf-card p-6">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-[#B4481F]">2019 to June 2023</div>
+            <h3 class="font-display text-2xl font-extrabold text-[#3B2618] mt-1">B.Tech, Civil Engineering</h3>
+            <p class="mt-1.5 text-sm sm:text-base text-[#3B2618]/85">Madhav Institute of Technology and Science, Gwalior.</p>
+          </div>
+          <div class="leaf-card p-6">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-[#31552B]">July 2023 to December 2026</div>
+            <h3 class="font-display text-2xl font-extrabold text-[#3B2618] mt-1">CyberArk Engineer, Accenture Solutions</h3>
+            <p class="mt-1.5 text-sm sm:text-base text-[#3B2618]/85">Implementation, L2/L3 support, SOPs, knowledge articles, client status reports, and training for new hires and senior colleagues.</p>
+          </div>
+          <div class="leaf-card p-6 border-dashed">
+            <div class="text-xs font-extrabold uppercase tracking-wider text-[#6B4226]">Up next</div>
+            <h3 class="font-display text-2xl font-extrabold text-[#B4481F] mt-1">Next chapter</h3>
+            <p class="mt-1.5 text-sm sm:text-base text-[#3B2618]/85">Your team, perhaps?</p>
+          </div>
+        </div>
+
+        <!-- Certifications & Badges Pill Row -->
+        <div class="mt-10">
+          <div class="text-xs font-extrabold uppercase tracking-wider text-[#6B4226] mb-3">Certifications &amp; Digital Badges</div>
+          <div class="flex flex-wrap gap-2.5">
+            <span class="px-4 py-2 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">CyberArk Defender</span>
+            <span class="px-4 py-2 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">CyberArk PAM Administration</span>
+            <span class="px-4 py-2 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">CyberArk PAM Installation and Configuration</span>
+            <span class="px-4 py-2 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">Delinea Secret Services Associate</span>
+            <span class="px-4 py-2 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">CPM and PSM Web App Plugin Development</span>
+            <span class="px-4 py-2 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs sm:text-sm font-bold text-[#3B2618]">Generative AI Essentials (IBM, Coursera)</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== (05) QUESTIONS ==================== -->
+    <section class="bg-[#EEF7FB] py-16 sm:py-24">
+      <div class="max-w-4xl mx-auto px-5">
+        <div class="font-display text-base font-extrabold text-[#B4481F]">(05) Questions</div>
+        <h2 class="font-display mt-2 text-4xl sm:text-6xl font-extrabold tracking-tight text-[#3B2618]">Asked often</h2>
+
+        <div class="mt-10 divide-y divide-[#6B4226]/40 border-y border-[#6B4226]/40" id="faqList">
+          <details class="group py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none font-display text-xl sm:text-2xl font-extrabold text-[#3B2618]">
+              <span>▸ What roles fit you?</span>
+              <span class="text-sm font-sans font-bold text-[#B4481F] group-open:rotate-90 transition-transform">→</span>
+            </summary>
+            <p class="mt-3 text-sm sm:text-base text-[#3B2618]/85 leading-relaxed pl-5">
+              CyberArk Engineer, PAM Implementation Engineer, PAM Operations / L2–L3 Support, and IAM / Privileged Access Specialist roles.
+            </p>
+          </details>
+          <details class="group py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none font-display text-xl sm:text-2xl font-extrabold text-[#3B2618]">
+              <span>▸ Have you handled major incidents?</span>
+              <span class="text-sm font-sans font-bold text-[#B4481F] group-open:rotate-90 transition-transform">→</span>
+            </summary>
+            <p class="mt-3 text-sm sm:text-base text-[#3B2618]/85 leading-relaxed pl-5">
+              Yes — resolved 200+ L2/L3 incidents involving passwords, authentication, and privileged sessions within SLA, and earned praise for calm, clear communication on P1/P2 calls.
+            </p>
+          </details>
+          <details class="group py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none font-display text-xl sm:text-2xl font-extrabold text-[#3B2618]">
+              <span>▸ Do you work beyond CyberArk?</span>
+              <span class="text-sm font-sans font-bold text-[#B4481F] group-open:rotate-90 transition-transform">→</span>
+            </summary>
+            <p class="mt-3 text-sm sm:text-base text-[#3B2618]/85 leading-relaxed pl-5">
+              Yes — experienced with Delinea Secret Server (200+ non-compliant account reviews and decommissioning), Microsoft Entra ID SAML SSO, Active Directory, LDAP, SIEM, PowerShell, AutoIt, and ServiceNow.
+            </p>
+          </details>
+          <details class="group py-5">
+            <summary class="flex items-center justify-between cursor-pointer list-none font-display text-xl sm:text-2xl font-extrabold text-[#3B2618]">
+              <span>▸ Where are you based?</span>
+              <span class="text-sm font-sans font-bold text-[#B4481F] group-open:rotate-90 transition-transform">→</span>
+            </summary>
+            <p class="mt-3 text-sm sm:text-base text-[#3B2618]/85 leading-relaxed pl-5">
+              Indore, Madhya Pradesh, India.
+            </p>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== REFERRAL SECTION (#referral) ==================== -->
+    <section id="referral" class="bg-[#CFE8F5] py-16 sm:py-24 border-t-2 border-[#6B4226]/20">
+      <div class="max-w-2xl mx-auto px-5">
+        <div class="font-display text-base font-extrabold text-[#B4481F]">Referral</div>
+        <h2 class="font-display mt-2 text-4xl sm:text-6xl font-extrabold tracking-tight text-[#3B2618]">Open a door for me</h2>
+        <p class="mt-3 text-base text-[#3B2618]/90">If your company has a PAM or CyberArk opening, share your details and referral ID.</p>
+
+        <div class="mt-8 leaf-card p-6 sm:p-8 shadow-md">
+          <form id="referralForm" name="referral" method="POST" data-netlify="true" class="space-y-4">
+            <input type="hidden" name="form-name" value="referral" />
+
+            <div>
+              <label for="refName" class="block text-xs font-extrabold uppercase tracking-wider text-[#6B4226] mb-1.5">Your name</label>
+              <input id="refName" name="referrer_name" type="text" required placeholder="Your full name" class="w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border-2 border-[#6B4226]/40 text-sm text-[#3B2618] focus:outline-none focus:border-[#31552B]" />
+            </div>
+
+            <div>
+              <label for="refEmail" class="block text-xs font-extrabold uppercase tracking-wider text-[#6B4226] mb-1.5">Email ID</label>
+              <input id="refEmail" name="referrer_email" type="email" required placeholder="you@company.com" class="w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border-2 border-[#6B4226]/40 text-sm text-[#3B2618] focus:outline-none focus:border-[#31552B]" />
+            </div>
+
+            <div>
+              <label for="refCompany" class="block text-xs font-extrabold uppercase tracking-wider text-[#6B4226] mb-1.5">Company name</label>
+              <input id="refCompany" name="company" type="text" required placeholder="Company name" class="w-full px-4 py-3 rounded-2xl bg-[#FFFDF8] border-2 border-[#6B4226]/40 text-sm text-[#3B2618] focus:outline-none focus:border-[#31552B]" />
+            </div>
+
+            <div>
+              <label for="refId" class="block text-xs font-extrabold uppercase tracking-wider text-[#B4481F] mb-1.5">Referral ID</label>
+              <input id="refId" name="referral_id" type="text" required placeholder="e.g. REF-48219 / REQ-9041" class="w-full px-4 py-3 rounded-2xl bg-[#F7E6CD]/45 border-2 border-[#B4481F]/50 font-mono text-sm font-bold text-[#3B2618] focus:outline-none focus:border-[#31552B]" />
+            </div>
+
+            <button type="submit" class="w-full py-3.5 rounded-full bg-[#B4481F] hover:bg-[#923816] text-[#FFFDF8] font-bold text-base transition cursor-pointer shadow-sm">
+              Send referral
+            </button>
+
+            <div class="flex flex-wrap items-center justify-center gap-3 pt-2 text-xs font-bold">
+              <button type="button" id="copyRefBtn" class="px-4 py-2 rounded-full bg-[#EEF7FB] hover:bg-[#CFE8F5] border border-[#6B4226]/40 text-[#3B2618] cursor-pointer">Copy details</button>
+              <a id="mailRefLink" href="mailto:renuchaturvedi7571@gmail.com?subject=Referral%20for%20Renu%20Chaturvedi" class="px-4 py-2 rounded-full bg-[#F7E6CD] hover:bg-[#EED5B0] border border-[#6B4226]/40 text-[#3B2618]">Open email app</a>
+            </div>
+          </form>
+          <div id="refStatusNote" class="mt-4 text-center text-xs font-bold text-[#31552B] hidden"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== FOOTER (Rich Earth Brown + Oversized RENU) ==================== -->
+  <footer class="bg-[#6B4226] text-[#FFFFFF] pt-12 pb-6 px-5 overflow-hidden">
+    <div class="max-w-6xl mx-auto">
+      <div class="flex flex-wrap items-center justify-between gap-4 text-sm font-bold">
+        <a href="mailto:renuchaturvedi7571@gmail.com" class="hover:text-[#F7E6CD] transition">Email renuchaturvedi7571@gmail.com</a>
+        <div class="flex flex-wrap items-center gap-5">
+          <a href="https://www.linkedin.com/in/renu-chaturvedi-91986b229/" target="_blank" rel="noopener noreferrer" class="underline underline-offset-4 hover:text-[#CFE8F5]">LinkedIn profile</a>
+          <button type="button" data-action="download-cv" class="underline underline-offset-4 hover:text-[#F7E6CD] cursor-pointer">View / Download CV</button>
+          <button type="button" id="replayGateBtn" class="underline underline-offset-4 hover:text-[#BFE3A0] cursor-pointer">Lock Screen</button>
+        </div>
+      </div>
+
+      <div class="font-display mt-8 text-center font-extrabold tracking-[0.06em] leading-none text-[#E5A229] select-none" style="font-size: clamp(4.5rem, 19vw, 13rem);">
+        RENU
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==================== POP-UP 1: CASE STUDY MODAL ==================== -->
+  <div id="caseModal" class="modal-backdrop fixed inset-0 z-50 bg-[#3B2618]/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-panel w-full max-w-lg leaf-card shadow-2xl overflow-hidden">
+      <div class="p-5 bg-[#CFE8F5] border-b-2 border-[#6B4226]/25 flex items-start justify-between gap-3">
+        <div>
+          <div id="cmLabel" class="text-xs font-extrabold uppercase tracking-wider text-[#B4481F]">SELECTED WORK</div>
+          <h3 id="cmTitle" class="font-display text-2xl font-extrabold text-[#3B2618] mt-1">Title</h3>
+        </div>
+        <button type="button" data-close-modal class="px-3.5 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs font-bold text-[#3B2618] cursor-pointer">Close</button>
+      </div>
+      <div class="p-6 space-y-4">
+        <p id="cmDesc" class="text-sm sm:text-base text-[#3B2618] leading-relaxed"></p>
+        <ul id="cmBullets" class="space-y-2 text-sm text-[#3B2618] list-disc pl-5"></ul>
+        <div id="cmTags" class="flex flex-wrap gap-1.5 pt-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== POP-UP 2: VAULT SURPRISE MODAL ==================== -->
+  <div id="vaultSurpriseModal" class="modal-backdrop fixed inset-0 z-50 bg-[#3B2618]/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-panel w-full max-w-sm leaf-card shadow-2xl p-6 text-center">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-[#31552B] text-[#BFE3A0] flex items-center justify-center shadow-md">
+        <i data-lucide="key-round" class="w-7 h-7"></i>
+      </div>
+      <div class="mt-3 text-[11px] font-mono font-extrabold uppercase tracking-widest text-[#B4481F]">VAULT SURPRISE UNLOCKED</div>
+      <h3 class="font-display mt-1 text-2xl font-extrabold text-[#3B2618]">Keys kept. Vaults calm.</h3>
+      <p id="vaultSurpriseFact" class="mt-2 text-sm text-[#6B4226] leading-relaxed"></p>
+      <div class="mt-5 flex items-center justify-center gap-2.5">
+        <button type="button" data-action="download-cv" class="px-5 py-2 rounded-full bg-[#B4481F] text-[#FFFDF8] text-xs font-bold cursor-pointer">Download CV</button>
+        <button type="button" data-close-modal class="px-5 py-2 rounded-full bg-[#F7E6CD] border border-[#6B4226] text-[#3B2618] text-xs font-bold cursor-pointer">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== POP-UP 3: CONTACT MODAL ==================== -->
+  <div id="contactPopup" class="modal-backdrop fixed inset-0 z-50 bg-[#3B2618]/55 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="modal-panel w-full max-w-md leaf-card shadow-2xl overflow-hidden">
+      <div class="p-5 bg-[#CFE8F5] border-b-2 border-[#6B4226]/25 flex items-center justify-between">
+        <div>
+          <div class="text-[10px] font-extrabold uppercase tracking-widest text-[#31552B]">DIRECT CHANNELS</div>
+          <h3 class="font-display text-xl font-extrabold text-[#3B2618]">Contact Renu</h3>
+        </div>
+        <button type="button" data-close-modal class="px-3.5 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs font-bold text-[#3B2618] cursor-pointer">Close</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <div class="p-3.5 rounded-2xl bg-[#EEF7FB] border border-[#6B4226]/30 flex items-center justify-between gap-2">
+          <div class="min-w-0">
+            <div class="text-[10px] font-extrabold uppercase text-[#6B4226]">Email</div>
+            <div class="text-sm font-bold text-[#3B2618] truncate">renuchaturvedi7571@gmail.com</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-action="copy-email" class="px-2.5 py-1.5 rounded-full bg-[#FFFDF8] border border-[#6B4226] text-xs font-bold text-[#3B2618] cursor-pointer">Copy</button>
+            <a href="mailto:renuchaturvedi7571@gmail.com?subject=CyberArk%20PAM%20Opportunity" class="px-3 py-1.5 rounded-full bg-[#B4481F] text-xs font-bold text-[#FFFDF8]">Mail</a>
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <a href="https://www.linkedin.com/in/renu-chaturvedi-91986b229/" target="_blank" rel="noopener noreferrer" class="p-3.5 rounded-2xl bg-[#CFE8F5] hover:bg-[#BBDDF0] border border-[#6B4226]/35 flex items-center justify-between text-xs font-extrabold text-[#3B2618]">
+            <span>LinkedIn</span>
+            <i data-lucide="external-link" class="w-4 h-4"></i>
+          </a>
+          <button type="button" data-action="download-cv" class="p-3.5 rounded-2xl bg-[#F7E6CD] hover:bg-[#EED5B0] border border-[#6B4226]/35 flex items-center justify-between text-xs font-extrabold text-[#3B2618] cursor-pointer">
+            <span>Download CV</span>
+            <i data-lucide="download" class="w-4 h-4 text-[#B4481F]"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 translate-y-16 opacity-0 pointer-events-none transition-all duration-300 px-4 py-2.5 rounded-full bg-[#3B2618] text-[#FFFDF8] text-xs font-bold shadow-lg border border-[#E5A229]">
+    <span id="toastMsg">Done!</span>
+  </div>
+
+  <script>
+    const RENU_PHOTO = "./renu_portrait.jpg";
+    const RENU_CV_PDF = "./Renu_Chaturvedi_PAM_Engineer.pdf";
+    const RENU_EMAIL = "renuchaturvedi7571@gmail.com";
+
+    const SELECTED_WORK = [
+      {
+        id: "rescue",
+        title: "Password rotation rescue",
+        teaser: "CPM change, verify and reconcile jobs kept failing.",
+        cta: "Tap to see the fix",
+        desc: "Partnered directly with system owners to root-cause chronic CPM change, verification, and reconciliation failures across enterprise platforms.",
+        bullets: [
+          "Corrected target account permissions and Safe access mappings.",
+          "Tuned CyberArk platform policies and rotation schedules.",
+          "Reduced password rotation failure rates by 60%."
+        ],
+        tags: ["CyberArk CPM", "Platform Policies", "Reconciliation", "-60% Failures"]
+      },
+      {
+        id: "retrieval",
+        title: "App credential retrieval",
+        teaser: "Web and Windows apps needed secure sign-in.",
+        cta: "Tap to see the build",
+        desc: "Eliminated hardcoded credentials by building custom privileged session connectors and automated vault-backed API retrieval.",
+        bullets: [
+          "Built custom PSM web connectors, AutoIt sign-in workflows, and CPM plugins.",
+          "Integrated applications with CyberArk Central Credential Provider (CCP) and REST APIs."
+        ],
+        tags: ["PSM Web Connectors", "AutoIt", "CPM Plugins", "CCP & REST APIs"]
+      },
+      {
+        id: "migration",
+        title: "Legacy PAM migration",
+        teaser: "Applications had to move to CyberArk.",
+        cta: "Tap to see my part",
+        desc: "Migrated enterprise applications from a legacy PAM platform into CyberArk PAM Self-Hosted without disrupting daily operations.",
+        bullets: [
+          "Onboarded Windows, Linux, and database accounts through PVWA.",
+          "Created Admin and CTP Safes with least-privilege RBAC and configured Microsoft Entra ID SAML SSO, LDAP, AD, and SIEM."
+        ],
+        tags: ["Legacy Migration", "PVWA", "Admin & CTP Safes", "Entra ID SAML SSO"]
+      },
+      {
+        id: "dr",
+        title: "Disaster recovery drills",
+        teaser: "A vault is only as good as its recovery.",
+        cta: "Tap to see the drill",
+        desc: "Planned and executed CyberArk Digital Vault disaster recovery exercises to prove high-availability readiness.",
+        bullets: [
+          "Verified Digital Vault replication health prior to cutover.",
+          "Coordinated full failover and failback testing and automated Vault log reporting with PowerShell."
+        ],
+        tags: ["Vault HA / DR", "Replication", "Failover & Failback", "PowerShell"]
+      }
+    ];
+
+    const VAULT_SURPRISES = [
+      "You unlocked a PAM milestone: Renu reduced CyberArk CPM password rotation failures by 60% across managed platforms!",
+      "Secret vault log: 200+ privileged access incidents resolved within SLA — plus 200+ non-compliant accounts reviewed in Delinea Secret Server!",
+      "DR Drill Verified: Digital Vault replication, failover, and failback tested smoothly with PowerShell log automation!"
+    ];
+
+    const ROTATE_PASSWORDS = [
+      "Autumn-Leaf-2026!",
+      "Vault-Calm#9042",
+      "CyberArk*Safe!73",
+      "ZeroTrust-Key#88",
+      "Entra-SAML$2026!",
+      "CPM-Rotated@4096"
+    ];
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      const m = document.getElementById("toastMsg");
+      if (!t || !m) return;
+      m.textContent = msg;
+      t.classList.remove("translate-y-16", "opacity-0", "pointer-events-none");
+      clearTimeout(window.__tt);
+      window.__tt = setTimeout(() => t.classList.add("translate-y-16", "opacity-0", "pointer-events-none"), 2600);
+    }
+
+    function copyTextSafe(text, label) {
+      const done = () => showToast(label || "Copied!");
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => fallbackCopy(text, done));
+      } else {
+        fallbackCopy(text, done);
+      }
+    }
+    function fallbackCopy(text, cb) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand("copy"); } catch (e) {}
+      document.body.removeChild(ta);
+      if (cb) cb();
+    }
+
+    function downloadOriginalCV() {
+      if (RENU_CV_PDF.startsWith("data:")) {
+        try {
+          const b64 = RENU_CV_PDF.split(",")[1] || "";
+          const bin = atob(b64);
+          const bytes = new Uint8Array(bin.length);
+          for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+          const blob = new Blob([bytes], { type: "application/pdf" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = "Renu_Chaturvedi_PAM_Engineer.pdf";
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 4000);
+          showToast("Downloading Renu_Chaturvedi_PAM_Engineer.pdf");
+          return;
+        } catch (e) {}
+      }
+      const a = document.createElement("a");
+      a.href = RENU_CV_PDF;
+      a.download = "Renu_Chaturvedi_PAM_Engineer.pdf";
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast("Downloading Renu_Chaturvedi_PAM_Engineer.pdf");
+    }
+
+    // ==================== FINGERPRINT VAULT GATE ====================
+    function initFingerprintGate() {
+      const overlay = document.getElementById("vaultGateOverlay");
+      const box = document.getElementById("fpScannerBox");
+      const iconSvg = document.getElementById("fpIconSvg");
+      const encState = document.getElementById("fpEncryptedState");
+      const progressBar = document.getElementById("fpProgressBar");
+      const statusText = document.getElementById("fpStatusText");
+      const subtext = document.getElementById("fpSubtext");
+      const skipBtn = document.getElementById("fpSkipBtn");
+      const replayBtn = document.getElementById("replayGateBtn");
+      if (!overlay || !box) return;
+
+      let scanning = false, unlocked = false, scanRaf = null;
+
+      function unlockSite() {
+        unlocked = true; scanning = false;
+        overlay.classList.add("is-unlocked");
+        document.body.style.overflow = "";
+      }
+
+      function resetGate() {
+        unlocked = false; scanning = false;
+        if (scanRaf) cancelAnimationFrame(scanRaf);
+        overlay.classList.remove("is-unlocked");
+        box.classList.remove("is-scanning", "is-encrypted");
+        if (iconSvg) iconSvg.classList.remove("hidden");
+        if (encState) { encState.classList.add("hidden"); encState.classList.remove("flex"); }
+        if (progressBar) progressBar.style.width = "0%";
+        if (statusText) statusText.textContent = "AWAITING FINGERPRINT INPUT";
+        if (subtext) subtext.textContent = "Place your finger or tap the box to unlock";
+        document.body.style.overflow = "hidden";
+      }
+
+      function startScan() {
+        if (scanning || unlocked) return;
+        scanning = true;
+        box.classList.add("is-scanning");
+        if (subtext) subtext.textContent = "Verifying biometric hash...";
+        const duration = 2000;
+        const start = performance.now();
+        function tick(now) {
+          const elapsed = now - start;
+          const pct = Math.min(100, Math.round((elapsed / duration) * 100));
+          if (progressBar) progressBar.style.width = pct + "%";
+          if (statusText) statusText.textContent = `SCANNING FINGERPRINT... ${pct}%`;
+          if (elapsed < duration) {
+            scanRaf = requestAnimationFrame(tick);
+          } else {
+            box.classList.remove("is-scanning");
+            box.classList.add("is-encrypted");
+            if (iconSvg) iconSvg.classList.add("hidden");
+            if (encState) { encState.classList.remove("hidden"); encState.classList.add("flex"); }
+            if (statusText) statusText.textContent = "ENCRYPTED // OPENING SITE";
+            if (subtext) subtext.textContent = "Session encrypted. Welcome!";
+            setTimeout(unlockSite, 900);
+          }
+        }
+        scanRaf = requestAnimationFrame(tick);
+      }
+
+      document.body.style.overflow = "hidden";
+      box.addEventListener("click", startScan);
+      box.addEventListener("pointerdown", startScan);
+      if (skipBtn) skipBtn.addEventListener("click", unlockSite);
+      if (replayBtn) replayBtn.addEventListener("click", () => {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        resetGate();
+      });
+    }
+
+    // ==================== INIT ====================
+    document.addEventListener("DOMContentLoaded", () => {
+      const portrait = document.getElementById("renuPortraitImg");
+      if (portrait) portrait.src = RENU_PHOTO;
+
+      initFingerprintGate();
+
+      // Render Selected Work cards
+      const wGrid = document.getElementById("workCardsGrid");
+      if (wGrid) {
+        wGrid.innerHTML = SELECTED_WORK.map((w) => `
+          <button type="button" data-case="${w.id}" class="leaf-card leaf-card-interactive p-6 text-left flex flex-col justify-between cursor-pointer group">
+            <div>
+              <h3 class="font-display text-2xl font-extrabold text-[#3B2618] group-hover:text-[#B4481F] transition">${w.title}</h3>
+              <p class="mt-2 text-sm sm:text-base text-[#3B2618]/85 leading-relaxed">${w.teaser}</p>
+            </div>
+            <div class="mt-5 pt-3 border-t border-[#6B4226]/20 flex items-center justify-between text-xs font-extrabold text-[#B4481F]">
+              <span>${w.cta}</span>
+              <span>→</span>
+            </div>
+          </button>
+        `).join("");
+
+        wGrid.querySelectorAll("[data-case]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const item = SELECTED_WORK.find((x) => x.id === btn.getAttribute("data-case"));
+            if (!item) return;
+            document.getElementById("cmLabel").textContent = "SELECTED WORK";
+            document.getElementById("cmTitle").textContent = item.title;
+            document.getElementById("cmDesc").textContent = item.desc;
+            document.getElementById("cmBullets").innerHTML = item.bullets.map((b) => `<li>${b}</li>`).join("");
+            document.getElementById("cmTags").innerHTML = item.tags.map((t) => `<span class="px-3 py-1 rounded-full bg-[#EEF7FB] border border-[#6B4226]/30 text-xs font-bold text-[#3B2618]">${t}</span>`).join("");
+            document.getElementById("caseModal").classList.add("open");
+          });
+        });
+      }
+
+      // Interactive Vault Wheel + Surprise Pop-up
+      let vaultAngle = 0, surpriseIdx = 0;
+      function triggerVaultSurprise() {
+        vaultAngle += 135;
+        const wheel = document.getElementById("vaultWheelGroup");
+        if (wheel) wheel.style.transform = `rotate(${vaultAngle}deg)`;
+        const factEl = document.getElementById("vaultSurpriseFact");
+        if (factEl) factEl.textContent = VAULT_SURPRISES[surpriseIdx % VAULT_SURPRISES.length];
+        surpriseIdx++;
+        if (typeof confetti === "function") {
+          confetti({ particleCount: 55, spread: 65, origin: { y: 0.65 }, colors: ["#B4481F", "#E5A229", "#31552B", "#CFE8F5"] });
+        }
+        setTimeout(() => {
+          const m = document.getElementById("vaultSurpriseModal");
+          if (m) m.classList.add("open");
+        }, 420);
+      }
+      const vSvg = document.getElementById("vaultSceneSvg");
+      const vBtn = document.getElementById("tapVaultSurpriseBtn");
+      if (vSvg) vSvg.addEventListener("click", triggerVaultSurprise);
+      if (vBtn) vBtn.addEventListener("click", triggerVaultSurprise);
+
+      // Interactive Password Rotator ("Autumn-Leaf-2026!" -> Rotate it)
+      let pwdIdx = 0;
+      const pwdBtn = document.getElementById("rotatePwdBtn");
+      const pwdDisplay = document.getElementById("pwdDisplay");
+      if (pwdBtn && pwdDisplay) {
+        pwdBtn.addEventListener("click", () => {
+          pwdIdx = (pwdIdx + 1) % ROTATE_PASSWORDS.length;
+          pwdDisplay.textContent = ROTATE_PASSWORDS[pwdIdx];
+          showToast("Password rotated & verified by CPM!");
+          if (typeof confetti === "function") {
+            confetti({ particleCount: 28, spread: 45, origin: { y: 0.7 }, colors: ["#31552B", "#BFE3A0", "#E5A229"] });
+          }
+        });
+      }
+
+      // Clickable drifting leaves
+      document.querySelectorAll("[data-leaf-pop]").forEach((leaf) => {
+        leaf.addEventListener("click", (e) => {
+          showToast("🍂 Autumn leaf popped!");
+          if (typeof confetti === "function") {
+            confetti({ particleCount: 24, spread: 50, origin: { x: e.clientX / window.innerWidth, y: e.clientY / window.innerHeight }, colors: ["#E5A229", "#B4481F", "#31552B"] });
+          }
+        });
+      });
+
+      // Referral Form (Netlify Forms + FormSubmit for GitHub Pages / Vercel)
+      const refForm = document.getElementById("referralForm");
+      const copyRefBtn = document.getElementById("copyRefBtn");
+      const mailRefLink = document.getElementById("mailRefLink");
+      const refStatusNote = document.getElementById("refStatusNote");
+
+      function getRefSummary() {
+        const name = (document.getElementById("refName").value || "").trim();
+        const email = (document.getElementById("refEmail").value || "").trim();
+        const company = (document.getElementById("refCompany").value || "").trim();
+        const refId = (document.getElementById("refId").value || "").trim();
+        return `Name: ${name}\nEmail: ${email}\nCompany: ${company}\nReferral ID: ${refId}`;
+      }
+
+      if (copyRefBtn) {
+        copyRefBtn.addEventListener("click", () => copyTextSafe(getRefSummary(), "Referral details copied!"));
+      }
+
+      if (refForm) {
+        refForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const name = document.getElementById("refName").value.trim();
+          const email = document.getElementById("refEmail").value.trim();
+          const company = document.getElementById("refCompany").value.trim();
+          const refId = document.getElementById("refId").value.trim();
+          if (!name || !email || !company || !refId) return;
+
+          if (mailRefLink) {
+            mailRefLink.href = `mailto:${RENU_EMAIL}?subject=${encodeURIComponent("Referral ID " + refId + " — " + company)}&body=${encodeURIComponent("Hi Renu,\n\n" + getRefSummary())}`;
+          }
+
+          try {
+            if (window.location.hostname.endsWith(".netlify.app")) {
+              fetch("/", {
+                method: "POST",
+                headers: { "Content-Type": "application/x-www-form-urlencoded" },
+                body: new URLSearchParams({ "form-name": "referral", referrer_name: name, referrer_email: email, company, referral_id: refId }).toString()
+              }).catch(() => {});
+            } else if (window.location.protocol === "https:") {
+              fetch("https://formsubmit.co/ajax/renuchaturvedi7571@gmail.com", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Accept": "application/json" },
+                body: JSON.stringify({ _subject: `New Referral: ${refId} (${company})`, referrer_name: name, referrer_email: email, company, referral_id: refId })
+              }).catch(() => {});
+            }
+          } catch (err) {}
+
+          if (refStatusNote) {
+            refStatusNote.textContent = `✓ Referral ${refId} sent to Renu!`;
+            refStatusNote.classList.remove("hidden");
+          }
+          refForm.reset();
+          showToast(`Referral ${refId} sent!`);
+          if (typeof confetti === "function") {
+            confetti({ particleCount: 55, spread: 60, origin: { y: 0.7 }, colors: ["#B4481F", "#E5A229", "#31552B"] });
+          }
+        });
+      }
+
+      // Mobile menu
+      const mBtn = document.getElementById("mobileMenuBtn");
+      const mMenu = document.getElementById("mobileMenu");
+      if (mBtn && mMenu) {
+        mBtn.addEventListener("click", () => mMenu.classList.toggle("hidden"));
+        mMenu.querySelectorAll(".mobile-nav-link").forEach((el) => el.addEventListener("click", () => mMenu.classList.add("hidden")));
+      }
+
+      // Modals & Global Actions
+      document.querySelectorAll("[data-open-modal]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const el = document.getElementById(btn.getAttribute("data-open-modal"));
+          if (el) el.classList.add("open");
+        });
+      });
+      document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+        btn.addEventListener("click", () => document.querySelectorAll(".modal-backdrop.open").forEach((m) => m.classList.remove("open")));
+      });
+      document.querySelectorAll(".modal-backdrop").forEach((m) => {
+        m.addEventListener("click", (e) => { if (e.target === m) m.classList.remove("open"); });
+      });
+      document.querySelectorAll('[data-action="download-cv"]').forEach((el) => el.addEventListener("click", downloadOriginalCV));
+      document.querySelectorAll('[data-action="copy-email"]').forEach((el) => el.addEventListener("click", () => copyTextSafe(RENU_EMAIL, "Email copied!")));
+
+      if (window.lucide) lucide.createIcons();
+    });
+  </script>
+</body>
+</html>
